@@ -30,7 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-- Updated AYD-007: the card invoice import tells the previous invoice payment from an advance by the amount effectively paid of the previous invoice in the app, no longer by date.
+- Updated AYD-007: the card invoice import tells the previous invoice payment from an advance by the amount effectively paid of the previous invoice in the app, no longer by date [PR#18](https://github.com/silvioubaldino/personal-finance-context/pull/18)
 - Added AYD-007: credit card invoice advance payments (paying part of an open invoice before
   settling it), covering api, web and mobile; card payments in a bank statement import become
   the invoice's payment, and the card invoice import filters every payment line.
