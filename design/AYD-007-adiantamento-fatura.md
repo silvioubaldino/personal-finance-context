@@ -4,11 +4,11 @@ type: design
 title: Adiantamento de fatura de cartão de crédito (Invoice Advance Payment)
 status: draft
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: []
+children: [SPEC-010@api, SPEC-003@web, SPEC-005@mobile]
 related: [AYD-004, AYD-003, AYD-005, GLO]
 tags: [invoice, credit-card, payment, import, statement]
 superseded_by: null
@@ -104,7 +104,7 @@ Não foi erro do modelo: a extração estava certa. Falta ao domínio o conceito
 | 6 | **`pay` opera sobre o restante:** `amount` padrão = `remaining_amount`; válido entre `remaining_amount` e 0; a sobra para a fatura seguinte é `remaining_amount − pago`. | Sem isso, o caso do Mercado Pago vira a dívida fantasma de R$ 199,00 descrita na evidência. |
 | 7 | **`revert-pay` desfaz só a quitação.** Adiantamentos se desfazem um a um pelo `DELETE` próprio, e só com a fatura não paga (desfaz-se primeiro a quitação). | Desfazer a quitação não deve apagar pagamentos que de fato aconteceram, e a ordem fixa evita recalcular a sobra da fatura seguinte com uma base que mudou. |
 | 8 | **Pagamento de fatura nasce só do botão manual ou do import do extrato bancário — nunca do import da fatura do cartão** (confirmado em nov/2026). No extrato, a linha de pagamento do cartão, vinculada a uma `Invoice`, vira quitação ou adiantamento dela, e não despesa da `Wallet`. | O extrato é onde o dinheiro sai, com a `Wallet` certa. A fatura do cartão só *ecoa* o pagamento; registrá-lo a partir dela duplicaria o que o extrato ou o botão já registram e chutaria a `Wallet` de origem. |
-| 9 | **No import da fatura do cartão, toda linha de pagamento é filtrada**: o pagamento da fatura anterior e os adiantamentos desta fatura. A classificação entre os dois (por data, com desempate pelo total) serve **só** para a conferência do total e para avisar o usuário. | O total impresso pelo banco desconta os adiantamentos desta fatura, mas não o pagamento da anterior. Sem separar os dois, o checksum acusa divergência em toda fatura com adiantamento. |
+| 9 | **No import da fatura do cartão, toda linha de pagamento é filtrada**: o pagamento da fatura anterior e os adiantamentos desta fatura. A classificação entre os dois (pelo **valor efetivamente pago da fatura anterior**, segundo os dados do app) serve **só** para a conferência do total e para avisar o usuário. | O total impresso pelo banco desconta os adiantamentos desta fatura, mas não o pagamento da anterior. Sem separar os dois, o checksum acusa divergência em toda fatura com adiantamento. |
 
 ## Contratos (fonte da verdade)
 
@@ -269,24 +269,24 @@ usuário entender o que foi filtrado.
 - **Camada 2 (guarda), estendida:** toda linha reconhecida por `IsInvoicePaymentDescription`
   tem o sinal normalizado para positivo, sai como `excluded: true` e recebe um motivo:
 
-  | Motivo | `exclusion_reason` | Regra de data |
+  | Motivo | `exclusion_reason` | Regra |
   |---|---|---|
-  | Pagamento da fatura anterior | `invoice_payment` (inalterado) | data ≤ vencimento da fatura **anterior** |
-  | Adiantamento desta fatura | `advance_payment` *(novo)* | vencimento da anterior < data ≤ `period_end` da fatura alvo |
+  | Pagamento da fatura anterior | `invoice_payment` (inalterado) | a **primeira** linha cujo valor = valor efetivamente pago da fatura **anterior** (tolerância de R$ 0,01) |
+  | Adiantamento desta fatura | `advance_payment` *(novo)* | as demais linhas de pagamento |
 
-  - **Por que a data separa:** a fatura anterior só se paga até o vencimento dela. O que vem
-    depois só pode estar abatendo a fatura atual. No caso do Mercado Pago, dezembro venceu em
-    04/01: a linha de 30/12 é da anterior; as de 11/01 e 16/01 são adiantamentos.
-  - **Datas de referência:** a fatura alvo é a mesma da regra de competência futura
-    (`ResolveTargetInvoicePeriodEnd`, pelo cartão). O vencimento da anterior é o `due_date`
-    da fatura que fecha no dia anterior ao `period_start` da alvo.
-  - **Sem `credit_card_id`:** usa `invoice_meta.closing_date` como `period_end` e
-    `invoice_meta.due_date − 1 mês` como vencimento da anterior.
-  - **Sem nenhum dos dois:** tudo vira `invoice_payment`, o comportamento atual.
-  - **Desempate pelo total:** a regra de data erra quando a fatura anterior foi paga **com
-    atraso** (ex.: dezembro pago em 10/01 seria lido como adiantamento). Se existe
-    `invoice_meta.total_amount`, a classificação por data **não** reconcilia com ele (camada 3)
-    e "todas as linhas como `invoice_payment`" reconcilia, vale a segunda.
+  - **Valor efetivamente pago da anterior**, lido dos **dados do app**: o valor da quitação
+    registrada (`invoice_payment` da fatura anterior) quando ela está paga; o `remaining_amount`
+    dela quando ainda está aberta. Cobre a quitação parcial (o pago é o que vale, não o total) e a
+    fatura que o usuário ainda não marcou como paga.
+  - **Fatura anterior:** a que fecha no dia anterior ao `period_start` da fatura alvo; a alvo é a
+    mesma da regra de competência futura (`ResolveTargetInvoicePeriodEnd`, pelo cartão).
+  - **Por que não a data:** o objetivo é reproduzir o cartão do usuário, não validar o
+    calendário. Quitação com atraso, em fim de semana ou retroativa existe, e a regra antiga
+    ("depois do vencimento da anterior = adiantamento") a lia como adiantamento — o que abatia
+    a quitação das compras (fatura Inter de 7.032,98 lida como −997,92).
+  - **Por que não o documento:** nem toda fatura traz o total da anterior no resumo.
+  - **Sem referência** (sem `credit_card_id` ou sem a fatura anterior no app): tudo vira
+    `invoice_payment`, o caso mais comum; o usuário ajusta na revisão.
   - Os dois motivos têm o mesmo efeito no import: **o item não entra**. A diferença é só de
     conferência e de mensagem ao usuário.
 - **Camada 3 (checksum), reformulada:** `Σ itens não marcados + Σ linhas advance_payment ≈
@@ -395,7 +395,7 @@ sequenceDiagram
     C->>A: POST /v2/statements/extract (source_type=invoice, credit_card_id)
     A->>G: prompt de fatura (extrai também as linhas de pagamento, positivas)
     G-->>A: itens + invoice_meta
-    A->>A: pagamentos → excluded (invoice_payment | advance_payment, por data + desempate pelo total)
+    A->>A: pagamentos → excluded (invoice_payment | advance_payment, pelo valor pago da anterior no app)
     A->>A: checksum Σ itens + Σ adiantamentos ≈ total_amount
     A-->>C: movements[] + warning advance_payment_detected
     C->>A: POST /v2/statements/confirm-invoice (só compras; pagamentos pulados)
@@ -442,7 +442,7 @@ falso `total_amount_mismatch` do caso Mercado Pago.
 
 | Risco | Mitigação |
 |---|---|
-| Pagamento **atrasado** da fatura anterior classificado como adiantamento no import da fatura | Desempate pelo total. Mesmo errando, o efeito é só na mensagem e no checksum: as duas classes são filtradas |
+| Fatura anterior no app divergente do banco (itens faltando, quitação não registrada com o valor real) faz a quitação virar adiantamento | A classificação usa o valor efetivamente pago no app; o warning `total_amount_mismatch` denuncia a divergência na revisão |
 | Linha de extrato vinculada à fatura errada (dois cartões, valores parecidos) | Só pré-decide com valor exato igual ao restante; o resto é sugestão que o usuário aceita; recusar mantém como despesa |
 | Usuário que não importa extrato nem usa o botão | A fatura fica com o restante cheio. O aviso `advance_payment_detected` na revisão da fatura aponta o caminho |
 | Filtro esquecido conta o adiantamento como despesa | Conjunto de tipos centralizado (Decisão 2) + invariante de aceite |
