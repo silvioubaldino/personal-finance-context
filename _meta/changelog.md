@@ -30,7 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-- Added AYD-008: an MCP server so users connect Personal Finance to their own AI assistant (OAuth) to read, add and edit their finances, every write only after explicit confirmation and no deletions; added RF-15 and the McpConnection and WriteConfirmation terms.
+- Added AYD-008: users connect Personal Finance to their own AI assistant (Claude, ChatGPT, Gemini) to read, add and edit their finances; every write is previewed and only applied after explicit confirmation, nothing is deleted, and connections and their activity are reviewable and revocable in the app; added RF-15.
 - Updated AYD-007: the card invoice import tells the previous invoice payment from an advance by the amount effectively paid of the previous invoice in the app, no longer by date [PR#18](https://github.com/silvioubaldino/personal-finance-context/pull/18)
 - Added AYD-007: credit card invoice advance payments (paying part of an open invoice before
   settling it), covering api, web and mobile; card payments in a bank statement import become
