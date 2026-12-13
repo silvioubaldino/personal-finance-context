@@ -4,10 +4,10 @@ type: requirements
 title: Requisitos do produto
 status: draft
 created: 2025-01-01
-updated: 2026-11-26
+updated: 2026-12-13
 owner: Silvio Ubaldino
 parents: [PROD-001]
-children: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007]
+children: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008]
 related: [GLO]
 tags: []
 superseded_by: null
@@ -20,8 +20,8 @@ superseded_by: null
 > já existentes por feature — `AYD-002` (monitoramento/observabilidade), `AYD-003` (análises
 > financeiras, em design), `AYD-004` (import de fatura de cartão, refina RF-07, em design) e
 > `AYD-005` (planejamentos orçado × realizado, refina RF-05, aprovado), `AYD-006` (categoria
-> de fallback do import) e `AYD-007` (adiantamento de fatura, refina RF-06 e RF-07, em
-> design); o `AYD-001` no scaffold é só exemplo.
+> de fallback do import) `AYD-007` (adiantamento de fatura, refina RF-06 e RF-07, em
+> design) e `AYD-008` (servidor MCP, refina RF-15, em design); o `AYD-001` no scaffold é só exemplo.
 
 ## Funcionais (RF)
 | ID | Requisito | Prioridade (MoSCoW) | Critério de aceite |
@@ -40,6 +40,7 @@ superseded_by: null
 | RF-12 | Excluir conta e dados (direito ao esquecimento) | Must | Fluxo apaga `Movement`s, `Wallet`s, `AgentMemory` e faturas do usuário |
 | RF-13 | Receber push notifications | Should | Usuário recebe notificações nos `Device`s registrados |
 | RF-14 | Exportar dados financeiros | Could | Usuário gera um arquivo para download com seus dados |
+| RF-15 | Conectar IAs externas ao app via MCP (`McpConnection`) para ler, adicionar e editar dados financeiros | Should | Usuário conecta o servidor MCP na IA dele via OAuth com escopos explícitos; leitura com dados reais; toda escrita só grava após confirmação explícita; nada é removido; conexões listáveis e revogáveis no app |
 
 ## Não-funcionais (RNF)
 | ID | Categoria | Requisito | Alvo |
@@ -64,5 +65,5 @@ superseded_by: null
 ## Escopo do MVP
 > Não é um MVP por lançar — é o recorte do que já está em produção. Revisar quando `ROAD-001`
 > for estruturado.
-- **Dentro:** RF-01 a RF-12.
+- **Dentro:** RF-01 a RF-12. RF-15 (MCP) em design (AYD-008).
 - **Fora (por enquanto):** a definir junto ao roadmap — ainda não estruturado.
