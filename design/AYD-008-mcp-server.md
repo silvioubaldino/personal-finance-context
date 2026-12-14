@@ -8,7 +8,7 @@ updated: 2026-12-14
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: []
+children: [SPEC-011@api, SPEC-004@web]
 related: [AYD-002, AYD-003, AYD-005, AYD-007, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration]
 superseded_by: null
@@ -36,9 +36,9 @@ igual.
 
 | Repo | Papel | SPEC |
 |------|-------|------|
-| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade | _a definir_ |
-| web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo) | _a definir_ |
-| mobile | Configurações → "IAs conectadas"; push de nova conexão | _a definir_ |
+| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade | SPEC-011@api (F1) |
+| web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo) | SPEC-004@web (F1: `/conectar-ia`) |
+| mobile | Configurações → "IAs conectadas"; push de nova conexão | _a definir_ (sem papel na F1; SPEC na F2) |
 
 Na interface, nunca "MCP". O texto ao usuário é "Use o Personal Finance no ChatGPT ou no Claude".
 
@@ -77,9 +77,19 @@ POST /oauth/token        authorization_code | refresh_token
 POST /oauth/revoke       (RFC 7009)
 
 # chamados pelo web (Firebase):
-GET  /v2/mcp/authorize/requests/:id             → { client_name, redirect_host, scopes }
+GET  /v2/mcp/authorize/requests/:id             → { id, client_name, redirect_host, scopes, expires_at }
 POST /v2/mcp/authorize/requests/:id/decision    { approve, scopes } → { redirect_to }
+     404 = pedido expirado/inexistente · 409 = já decidido · 403 = usuário fora do beta
+
+# admin (beta):
+PUT  /admin/users/:id/mcp                       { enabled } → liga/desliga users.mcp_enabled
 ```
+
+- **Redirect para o web:** `302 ${WEB_APP_URL}/conectar-ia?request_id=<uuid>`. Sem `scope`
+  pedido, o pedido nasce só com `finance:read`. Na decisão, `scopes` só **reduz** o pedido;
+  aprovado, `finance:read` está sempre presente.
+- **Allowlist de `redirect_uri` (padrão):** `https://claude.ai/api/mcp/auth_callback` e
+  `https://chatgpt.com/connector_platform_oauth_redirect`, configurável por ambiente.
 
 - **Tokens opacos**, guardados como hash. Access token: 1 h. Refresh: 30 dias, rotativo. Reuso
   de code ou de refresh revoga a conexão (com tolerância de 30 s para refresh concorrente, F3).
@@ -89,8 +99,9 @@ POST /v2/mcp/authorize/requests/:id/decision    { approve, scopes } → { redire
   (da `Subscription`) ⋈ flag de beta. Sem cache, então a revogação vale na chamada seguinte.
 - Sem token: `401 WWW-Authenticate: Bearer resource_metadata=…`. Sem `finance:write` numa
   escrita: `403 insufficient_scope`.
-- **Beta:** flag por usuário no banco (`mcp_enabled`), ligada pelo endpoint de admin. Sai no
-  lançamento geral.
+- **Beta:** flag por usuário no banco (`users.mcp_enabled`, padrão `false`), ligada por
+  `PUT /admin/users/:id/mcp`. Sem a flag, a decisão de aprovar responde 403 e o `/mcp` recusa o
+  token. Sai no lançamento geral (F4).
 
 Conexões (app, Firebase):
 
@@ -240,7 +251,8 @@ Termos no GLO: `McpConnection` e `WriteConfirmation`.
 | `mcp_writes` | = `WriteConfirmation`: `args`, `summary`, `status` (`pending`/`committed`/`expired`), `before`/`after` jsonb, `entity_ids`, timestamps. Cobre prévia, uso único, idempotência, auditoria, cota e "Atividade da IA" (~0,5 KB por escrita: < US$ 1,10/mês com 10 mil conectados) |
 
 Leituras vão para log estruturado, sem argumentos. O job diário `/jobs/mcp-cleanup` apaga
-`pending` vencidos, tokens expirados e escritas com mais de 12 meses.
+pedidos de autorização vencidos, tokens expirados há mais de 7 dias, conexões nunca ativadas e
+clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas com mais de 12 meses.
 
 ## Segurança
 
