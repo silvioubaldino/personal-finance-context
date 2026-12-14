@@ -87,7 +87,7 @@ flowchart LR
 | **Authorization Server** | **WorkOS AuthKit — Standalone Connect** | Firebase não emite OAuth para terceiros. O AuthKit já entrega o que o spec MCP exige (metadata, **CIMD** preferido por Claude e ChatGPT, DCR legado, PKCE, rotação e revogação de refresh, tela de consentimento), e o Firebase continua sendo a identidade (o AuthKit redireciona para o nosso Login URI). Grátis até 1M MAU. Alternativa (AS próprio com `ory/fosite`): ~6 endpoints, 3 tabelas, endurecimento de SSRF no CIMD e corridas de refresh para manter. Fica registrada no ADR |
 | **Transporte** | SDK oficial `modelcontextprotocol/go-sdk`, **Streamable HTTP stateless, respostas JSON**; `GET /mcp` → 405 | Sem sessão e sem afinidade. Roda em qualquer instância e combina com o protocolo `2026-07-28` (sem sessões). O SDK negocia `2025-06-18` / `2025-11-25` / `2026-07-28` |
 | **Sem pedidos servidor→cliente** | Nenhuma tool depende de elicitation/sampling | No modo stateless o SDK rejeita pedidos servidor→cliente, e a elicitation é desenhada pelo host, então não prova presença humana. A confirmação é nossa (§4). Elicitation via MRTR (`2026-07-28`) pode entrar depois como melhoria de UX, nunca como controle de segurança |
-| **Onde roda** | Mesma imagem, serviço Cloud Run **separado** `api-mcp` (`MODE=mcp`, router sem o middleware Firebase global; concorrência ~40, timeout 60 s, `max-instances` 5, `min-instances` 0) | Um loop vindo de uma IA não disputa CPU nem pool com web/mobile. Ocioso custa US$ 0. Deploy é o mesmo artefato |
+| **Onde roda** | Mesma imagem, serviço Cloud Run **separado** `api-mcp` (`MODE=mcp`, router sem o middleware Firebase global; concorrência ~80, timeout 60 s, **`max-instances` 1**, `min-instances` 0) | Um loop vindo de uma IA não disputa CPU nem pool com web/mobile. Ocioso custa US$ 0, e o teto de 1 instância limita o custo no pior caso. Deploy é o mesmo artefato. Se a fila começar a dar 429/latência alta (métrica de RED), sobe o teto — é só config |
 | **Domínio** | `https://mcp.<domínio>/mcp` (`resource` do OAuth e identidade do conector) | Domain mapping do Cloud Run, se a região suportar; senão proxy Cloudflare (free) |
 | **Custo de LLM** | Zero: o modelo é do cliente | — |
 
@@ -95,7 +95,7 @@ flowchart LR
 - conexão ao Neon pelo host **`-pooler`**, com `SetMaxOpenConns` ≈ 10 e `SetConnMaxIdleTime` ≈ 2 min;
 - **migrations fora do boot** (Cloud Run Job no deploy), porque dois serviços sobem a mesma
   imagem e não podem migrar em paralelo;
-- `max-instances` explícito nos dois serviços.
+- `max-instances` explícito: **1 no `api-mcp`** (teto de custo) e o valor atual na `api`.
 
 > `architecture.md` ganha WorkOS e `api-mcp` **quando a primeira SPEC for implementada**
 > (topologia vigente, `conventions.md` §7.5).
@@ -281,7 +281,7 @@ entre as existentes); `Wallet`/`CreditCard`; import de `Statement`; `AgentMemory
 
 | Recurso | Limite | Onde |
 |---|---|---|
-| Tool calls | 120/min por conexão | Token bucket **em memória** por instância. É aproximado (× instâncias), e basta com `max-instances` 5 |
+| Tool calls | 120/min por conexão | Token bucket **em memória**. Com `max-instances` 1 é exato |
 | Prévias | 30/min por conexão | idem |
 | Escritas confirmadas | 100/dia por usuário | **Exato**: `count(*)` em `mcp_writes` do dia (índice `user_id, committed_at`), sem tabela extra |
 
@@ -405,7 +405,7 @@ etc. não mudam. São só duas tabelas novas: o OAuth vive no AuthKit.
 | T8 | Confused deputy / token passthrough | `/mcp` só aceita JWT do AuthKit com `aud` = nosso resource; nunca repassa token adiante; o ID token Firebase não vale no `/mcp` |
 | T9 | IDOR | Usecases escopados pelo `user_id` do token; `not_found` indistinguível |
 | T10 | DNS rebinding | Validação de `Origin` → 403 |
-| T11 | Abuso / custo | Cotas §5; `max-instances`; teto de período e página |
+| T11 | Abuso / custo | Cotas §5; `max-instances` 1 (teto de custo); teto de período e página |
 | T12 | Tool poisoning / rug pull | Instructions e descrições versionadas aqui + snapshot de `tools/list` no CI |
 | T13 | LGPD (dados para provedor de IA de terceiro, operador WorkOS) | Consentimento explícito e versionado na conexão; revogação a qualquer momento; WorkOS recebe só o `user_id` (verificar se o e-mail é obrigatório); DPA com WorkOS; exclusão de conta limpa tudo |
 | T14 | Supply chain | go-sdk e libs de JWT com versão fixada + `govulncheck` no CI |
