@@ -8,7 +8,7 @@ updated: 2026-12-14
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-011@api, SPEC-004@web]
+children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile]
 related: [AYD-002, AYD-003, AYD-005, AYD-007, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration]
 superseded_by: null
@@ -36,9 +36,9 @@ igual.
 
 | Repo | Papel | SPEC |
 |------|-------|------|
-| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade | SPEC-011@api (F1) |
-| web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo) | SPEC-004@web (F1: `/conectar-ia`) |
-| mobile | Configurações → "IAs conectadas"; push de nova conexão | _a definir_ (sem papel na F1; SPEC na F2) |
+| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade | SPEC-011@api (F1), SPEC-012@api (F2) |
+| web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo) | SPEC-004@web (F1: `/conectar-ia`), SPEC-005@web (F2: "IAs conectadas") |
+| mobile | Configurações → "IAs conectadas"; push de nova conexão (F3) | SPEC-006@mobile (F2: "IAs conectadas") |
 
 Na interface, nunca "MCP". O texto ao usuário é "Use o Personal Finance no ChatGPT ou no Claude".
 
@@ -47,6 +47,10 @@ Na interface, nunca "MCP". O texto ao usuário é "Use o Personal Finance no Cha
 - **Transporte:** `modelcontextprotocol/go-sdk`, Streamable HTTP **stateless**, respostas
   JSON, sem pedidos servidor→cliente (sem elicitation/sampling). Roda em qualquer instância e é
   compatível com o protocolo `2026-07-28`.
+- **Ambientes:** não há staging. Cada fase vai direto para produção atrás da flag de beta
+  (`users.mcp_enabled`): sem a flag, o usuário não conecta e o `/mcp` recusa o token. Web e
+  mobile só mostram "IAs conectadas" a quem tem ao menos uma `McpConnection`, então quem está
+  fora do beta não vê nada novo.
 - **Serviço:** a mesma imagem da API em outro Cloud Run, `api-mcp` (`MODE=mcp`), com
   `max-instances` **1**, `min-instances` 0, concorrência ~80 e timeout 60 s. Isola web/mobile
   de loops de IA, custa US$ 0 parado e tem teto de custo. Se a latência ou os 429 subirem, é só
@@ -112,6 +116,29 @@ DELETE /v2/mcp/connections/:id                → revoga a conexão e os tokens
 DELETE /v2/mcp/connections                    → desconecta todas
 ```
 
+Atividade (F2), da mais recente para a mais antiga, só escritas `committed` da conexão:
+
+```
+GET /v2/mcp/connections/:id/activity?limit=20&cursor=<opaco>
+200 → {
+  "items": [ {
+    "id": "<uuid>",                       // WriteConfirmation
+    "tool": "prepare_movements" | "prepare_movement_update" | "prepare_internal_transfer" | "prepare_estimate",
+    "summary": "<texto do servidor, pt-BR>",
+    "changes": [ { "label": "Valor", "before": "R$ 40,00" | null, "after": "R$ 42,00" | null } ],
+    "app_url": "<deep link do web>",
+    "committed_at": "<RFC 3339>"
+  } ],
+  "next_cursor": "<opaco>" | null
+}
+404 = conexão inexistente ou de outro usuário
+```
+
+- `limit` padrão 20, máximo 100. `changes` é a mesma lista "antes → depois" da prévia, já
+  formatada (`before: null` = criado). Texto vindo dos dados sai sanitizado como nas tools.
+- Conexão revogada some da lista de conexões, mas a atividade continua legível pelo `id` até a
+  limpeza de 12 meses.
+
 Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 
 ### 2. Convenções das tools
@@ -171,13 +198,38 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
   - cota diária;
   - "Atividade da IA", com antes → depois para corrigir no app;
   - push de nova conexão.
+- **Entradas** (todas por ID; `amount` positivo; datas `YYYY-MM-DD`):
+  - `prepare_movements { movements: [ { description, amount, date, category_id,
+    subcategory_id?, wallet_id? | credit_card_id?, is_paid?, installments? } ] }` — 1 a 20.
+    Sem `wallet_id` nem `credit_card_id` → carteira padrão. `is_paid` padrão: `true` se a data
+    é hoje ou passada, `false` se futura; no cartão é sempre `false`. `installments` 2–24, só
+    com `credit_card_id`; `amount` é o total.
+  - `prepare_movement_update { movement_id, description?, amount?, date?, category_id?,
+    subcategory_id?, wallet_id?, is_paid? }` — só os campos enviados mudam; só a ocorrência
+    (como "editar só esta" no app).
+  - `prepare_internal_transfer { from_wallet_id, to_wallet_id, amount, date, description?,
+    is_paid? }`.
+  - `prepare_estimate { month: "YYYY-MM", category_id, subcategory_id?, amount }` — cria ou
+    atualiza o valor orçado da `Category` (ou `Subcategory`) no mês.
+- **Saída de `prepare_*`:** `{ confirmation_id, expires_at, summary, changes: [ { label,
+  before, after } ], effects: [ { label, before, after } ], warnings: [ string ] }`. `effects`
+  cobre saldo da `Wallet`, total da `Invoice` e limite disponível do `CreditCard` afetados.
+  Possível duplicata (mesmo valor, mesma `Wallet`/`CreditCard`, data ±1 dia) vira `warning`.
+- **Saída de `confirm_write`:** `{ status: "committed", summary, entity_ids: [uuid], app_url }`.
+- **Escopo:** chamar `prepare_*` ou `confirm_write` sem `finance:write` responde HTTP `403` com
+  `WWW-Authenticate: Bearer error="insufficient_scope", scope="finance:read finance:write",
+  resource_metadata="…"`, para o cliente pedir o escopo de novo. `tools/list` não mostra
+  essas tools sem o escopo.
 - **Fora:** remover, pagar ou adiantar fatura, criar `Category`, `Wallet` ou `CreditCard`,
   importar `Statement`, `AgentMemory`, desfazer.
 
 ### 5. Cotas
 
 Em memória (exatas com 1 instância): 120 tool calls/min e 30 prévias/min por conexão. Escritas:
-100/dia por usuário, contadas em `mcp_writes`. Os `Limits` do free (RN-03) valem por cima.
+100/dia por usuário (dia de `America/Sao_Paulo`), contadas nas `mcp_writes` `committed`;
+verificada no `prepare_*` e de novo no `confirm_write`. Estourou qualquer uma → `rate_limited`.
+Os `Limits` do free (RN-03) valem por cima, pelo próprio usecase → `limit_reached` com
+`upgrade_url` (`${WEB_APP_URL}/upgrade`).
 
 ## System prompt (MCP `instructions`)
 
@@ -268,11 +320,11 @@ clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas co
 | Rug pull | Instructions e descrições versionadas aqui; snapshot no CI |
 | LGPD | Consentimento explícito e versionado; revogação; exclusão de conta limpa tudo |
 
-## Fases (nada em produção antes da F4)
+## Fases (cada uma vai a produção atrás da flag de beta; abertura geral só na F4)
 
 | Fase | Entrega | Fecha |
 |---|---|---|
-| **F1 — Portar** | Pacote `oauth` + migrations + testes do Rochatto; identidade Firebase; flag de beta; callbacks do Claude e do ChatGPT; tools de **leitura**; `api-mcp` em staging; pré-requisitos de plataforma | PKCE, resource, rotação, revogação imediata |
+| **F1 — Portar** | Pacote `oauth` + migrations + testes do Rochatto; identidade Firebase; flag de beta; callbacks do Claude e do ChatGPT; tools de **leitura**; `api-mcp` em produção atrás da flag; pré-requisitos de plataforma | PKCE, resource, rotação, revogação imediata |
 | **F2 — Escrita** | `prepare_*` + `confirm_write`, `mcp_writes`, cotas, "IAs conectadas" e "Atividade da IA" no web e no mobile | Auto-confirmação, edição em massa, auditoria |
 | **F3 — Endurecer** | Tolerância no refresh; login recente; push de nova conexão + "desconectar todas"; limpeza Unicode; `Origin` → 403; rate limit e CORS por endpoint; `govulncheck`; revisão de segurança dedicada | Phishing, roubo de token, injeção persistente, DoS |
 | **F4 — Abrir** | Beta fechado → todos (remove a flag); diretórios do Claude e do ChatGPT; "Conecte sua IA" | Distribuição |
