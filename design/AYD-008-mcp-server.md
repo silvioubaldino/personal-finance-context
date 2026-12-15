@@ -82,10 +82,11 @@ POST /oauth/revoke       (RFC 7009)
 # chamados pelo web (Firebase):
 GET  /v2/mcp/authorize/requests/:id             → { id, client_name, redirect_host, scopes, expires_at }
 POST /v2/mcp/authorize/requests/:id/decision    { approve, scopes } → { redirect_to }
-     404 = pedido expirado/inexistente · 409 = já decidido · 403 = usuário fora do beta
+     404 = pedido expirado/inexistente · 409 = já decidido · 403 = usuário fora do beta (até a F3)
 
 # público (F4), sem login:
 GET  /v2/mcp/connect-info                       → { mcp_url, directories: { claude, chatgpt } }
+     503 = MCP_PUBLIC_BASE_URL ausente ou inválida no serviço
 ```
 
 `PUT /admin/users/:id/mcp` (liga/desliga a flag de beta) existiu até a F3 e sai na F4. O `403`
@@ -144,9 +145,13 @@ GET  /v2/mcp/connect-info                       → { mcp_url, directories: { cl
   `mcp_url` é o `resource` (`MCP_PUBLIC_BASE_URL` + `/mcp`). `directories.*` vêm de
   `MCP_DIRECTORY_URL_CLAUDE` e `MCP_DIRECTORY_URL_CHATGPT`; vazio, ausente ou não `https` →
   `null`. Assim, quando a listagem for aprovada num diretório, web e mobile passam a mostrar o
-  atalho sem nova versão do app.
-- **"Conecte sua IA" (web e mobile):** Configurações mostra para **todos** a seção "Use o
-  Personal Finance no ChatGPT ou no Claude", com:
+  atalho sem nova versão do app. O endpoint só depende de `MCP_PUBLIC_BASE_URL`: ausente ou
+  inválida → `503 {"error":"indisponível"}`, sem cache; web e mobile tratam como falha (erro
+  com "Tentar novamente"). Web e mobile chamam sem token e tratam `mcp_url` ausente ou não
+  `https` como falha.
+- **"Conecte sua IA" (web e mobile):** para **todos**, "Use o Personal Finance no ChatGPT ou
+  no Claude": no web, uma seção em Configurações; no mobile, uma entrada em Configurações que
+  abre uma tela própria. O conteúdo:
   - o endereço `mcp_url` com copiar (web) ou compartilhar (mobile);
   - por IA (Claude, ChatGPT): botão "Abrir no diretório" quando `directories.<ia>` não é
     `null`; sempre, o passo a passo para adicionar o endereço manualmente;
@@ -154,7 +159,8 @@ GET  /v2/mcp/connect-info                       → { mcp_url, directories: { cl
     nada é removido) e onde desconectar.
   
   "IAs conectadas" continua aparecendo só para quem tem ao menos uma `McpConnection` na lista.
-  Falha no `connect-info` → a seção mostra erro com "Tentar novamente"; o resto de
+  Falha no `connect-info` → só o bloco do endereço mostra erro com "Tentar novamente"; o passo
+  a passo, o que a IA pode fazer e onde desconectar continuam visíveis, e o resto de
   Configurações não depende dela.
 - **Página pública `/conecte-sua-ia` (web):** o mesmo conteúdo, sem login, para servir de
   documentação pública dos diretórios. O consentimento (`/conectar-ia`) perde o estado "fora do
@@ -163,10 +169,13 @@ GET  /v2/mcp/connect-info                       → { mcp_url, directories: { cl
   `title: "Personal Finance"`, `description` (uma frase em pt-BR), `websiteUrl` =
   `${WEB_APP_URL}/conecte-sua-ia` e `icons` com o ícone do app servido pelo web
   (`${WEB_APP_URL}/icon.png`, `image/png`).
-- **Annotations explícitas:** toda tool declara `readOnlyHint`, `destructiveHint` e
-  `openWorldHint` com `true`/`false` explícitos (exigência do diretório do ChatGPT). Leitura e
-  `prepare_*`: `readOnlyHint: true, destructiveHint: false, openWorldHint: false`.
-  `confirm_write`: `readOnlyHint: false, destructiveHint: true, openWorldHint: false`.
+- **Annotations explícitas:** toda tool declara `readOnlyHint`, `destructiveHint`,
+  `idempotentHint` e `openWorldHint` com `true`/`false` explícitos (exigência do diretório do
+  ChatGPT). Leitura: `readOnlyHint: true, destructiveHint: false, idempotentHint: true,
+  openWorldHint: false`. `prepare_*`: `readOnlyHint: true, destructiveHint: false,
+  idempotentHint: false, openWorldHint: false` (cada chamada cria uma prévia nova).
+  `confirm_write`: `readOnlyHint: false, destructiveHint: true, idempotentHint: true,
+  openWorldHint: false` (repetir o mesmo `confirmation_id` não grava de novo).
 - **Sem promoção de plano:** os diretórios não aceitam que a IA ofereça upgrade nem link de
   checkout. `limit_reached` deixa de trazer `upgrade_url`; a mensagem só explica o limite do
   plano atual. As `instructions` mudam de acordo (abaixo).
@@ -268,7 +277,9 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
   não distingue entidade de outro usuário), `limit_reached` (sem link a partir da F4),
   `confirmation_not_found`, `summary_mismatch`, `conflict` e `rate_limited`.
 
-### 3. Tools de leitura (`finance:read`, `readOnlyHint: true`)
+### 3. Tools de leitura (`finance:read`)
+
+Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false` (explícitas a partir da F4).
 
 | Tool | Retorna |
 |---|---|
@@ -285,11 +296,11 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 
 | Tool | Annotations | Faz |
 |---|---|---|
-| `prepare_movements` | `readOnlyHint: true` | 1 a 20 `Movement`s, em lote atômico. Parcelas de 2 a 24 (só cartão). Aponta possível duplicata |
-| `prepare_movement_update` | `readOnlyHint: true` | Edita um `Movement` (só uma ocorrência; não edita transferência nem pagamento de fatura) |
-| `prepare_internal_transfer` | `readOnlyHint: true` | Uma `InternalTransfer` |
-| `prepare_estimate` | `readOnlyHint: true` | Cria ou atualiza um `Estimate` |
-| `confirm_write` | `readOnlyHint: false, destructiveHint: true` | Aplica a prévia |
+| `prepare_movements` | `readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false` | 1 a 20 `Movement`s, em lote atômico. Parcelas de 2 a 24 (só cartão). Aponta possível duplicata |
+| `prepare_movement_update` | idem `prepare_movements` | Edita um `Movement` (só uma ocorrência; não edita transferência nem pagamento de fatura) |
+| `prepare_internal_transfer` | idem `prepare_movements` | Uma `InternalTransfer` |
+| `prepare_estimate` | idem `prepare_movements` | Cria ou atualiza um `Estimate` |
+| `confirm_write` | `readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false` | Aplica a prévia |
 
 - **`prepare_*`:**
   1. Roda o usecase real numa transação com rollback, o que dá as mesmas validações e efeitos
@@ -424,6 +435,9 @@ Termos no GLO: `McpConnection` e `WriteConfirmation`.
 Leituras vão para log estruturado, sem argumentos. O job diário `/jobs/mcp-cleanup` apaga
 pedidos de autorização vencidos, tokens expirados há mais de 7 dias, conexões nunca ativadas e
 clientes órfãos (F1); a partir da F2, também `pending` e `expired` vencidos e escritas com mais de 12 meses.
+A partir da F4, também conexões revogadas há mais de 12 meses que não têm escrita com menos de
+12 meses (tokens e pedidos vão junto, em cascata). Conexão ativa nunca é apagada. É o que a
+política de privacidade promete: escritas e conexões desconectadas por até 12 meses.
 
 ## Segurança
 
