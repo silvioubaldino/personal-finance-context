@@ -4,11 +4,11 @@ type: design
 title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar)
 status: draft
 created: 2026-12-13
-updated: 2026-12-14
+updated: 2026-12-15
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile]
+children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile]
 related: [AYD-002, AYD-003, AYD-005, AYD-007, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration]
 superseded_by: null
@@ -36,9 +36,9 @@ igual.
 
 | Repo | Papel | SPEC |
 |------|-------|------|
-| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade | SPEC-011@api (F1), SPEC-012@api (F2) |
-| web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo) | SPEC-004@web (F1: `/conectar-ia`), SPEC-005@web (F2: "IAs conectadas") |
-| mobile | Configurações → "IAs conectadas"; push de nova conexão (F3) | SPEC-006@mobile (F2: "IAs conectadas") |
+| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade; endurecimento (F3) | SPEC-011@api (F1), SPEC-012@api (F2), SPEC-013@api (F3) |
+| web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo); reautenticação no consentimento, "desconectar todas" e desconectadas na lista (F3) | SPEC-004@web (F1: `/conectar-ia`), SPEC-005@web (F2: "IAs conectadas"), SPEC-006@web (F3) |
+| mobile | Configurações → "IAs conectadas"; push de nova conexão (F3) | SPEC-006@mobile (F2: "IAs conectadas"), SPEC-007@mobile (F3: push + "IAs conectadas") |
 
 Na interface, nunca "MCP". O texto ao usuário é "Use o Personal Finance no ChatGPT ou no Claude".
 
@@ -95,8 +95,23 @@ PUT  /admin/users/:id/mcp                       { enabled } → liga/desliga use
 - **Allowlist de `redirect_uri` (padrão):** `https://claude.ai/api/mcp/auth_callback` e
   `https://chatgpt.com/connector_platform_oauth_redirect`, configurável por ambiente.
 
-- **Tokens opacos**, guardados como hash. Access token: 1 h. Refresh: 30 dias, rotativo. Reuso
-  de code ou de refresh revoga a conexão (com tolerância de 30 s para refresh concorrente, F3).
+- **Tokens opacos**, guardados como hash. Access token: 1 h. Refresh: 30 dias, rotativo.
+- **Reuso (F3):**
+  - *code* reusado revoga a conexão, sempre, sem tolerância;
+  - *refresh* já rotacionado e reusado em **≤ 30 s** da rotação é refresh concorrente legítimo:
+    emite um **novo par** (access 1 h + refresh 30 dias), sem revogar nada;
+  - *refresh* reusado **> 30 s** depois da rotação revoga a conexão e responde `invalid_grant`.
+- **Login recente (F3):** a decisão com `approve: true` exige `auth_time` do ID token do
+  Firebase de **≤ 5 min**. Fora da janela → `401 { "error": "reauth_required" }`: nada é
+  decidido e o pedido segue pendente. `approve: false` não exige login recente. O web, ao
+  receber `reauth_required`, pede novo login (reautenticação Firebase) e reenvia a decisão com
+  os mesmos escopos escolhidos.
+- **Push de nova conexão (F3):** a decisão `approve: true` bem-sucedida envia push (infra Expo
+  existente) a todos os devices do `User`; falha no push não falha a decisão (só log).
+  Título "Nova IA conectada"; corpo "<client_name> foi conectada ao seu Personal Finance. Não
+  foi você? Toque para desconectar."; `data`: `{ "type": "mcp_connection_created",
+  "connection_id": "<uuid>" }`. No mobile, tocar abre Configurações → "IAs conectadas"; não há
+  ação automática ao tocar, o usuário desconecta pela tela.
 - **Escopos:** `finance:read` e `finance:write`. No consentimento, a escrita é **opt-in**,
   desmarcada por padrão.
 - **Por request ao `/mcp`, uma query só:** token válido ⋈ conexão não revogada ⋈ plano vigente
@@ -110,7 +125,7 @@ PUT  /admin/users/:id/mcp                       { enabled } → liga/desliga use
 Conexões (app, Firebase):
 
 ```
-GET    /v2/mcp/connections                    → [ { id, client_name, scopes, created_at, last_used_at } ]
+GET    /v2/mcp/connections                    → [ { id, client_name, scopes, created_at, last_used_at, revoked_at } ]
 GET    /v2/mcp/connections/:id/activity       → escritas confirmadas: summary, before, after, app_url
 DELETE /v2/mcp/connections/:id                → revoga a conexão e os tokens
 DELETE /v2/mcp/connections                    → desconecta todas
@@ -136,8 +151,41 @@ GET /v2/mcp/connections/:id/activity?limit=20&cursor=<opaco>
 
 - `limit` padrão 20, máximo 100. `changes` é a mesma lista "antes → depois" da prévia, já
   formatada (`before: null` = criado). Texto vindo dos dados sai sanitizado como nas tools.
-- Conexão revogada some da lista de conexões, mas a atividade continua legível pelo `id` até a
-  limpeza de 12 meses.
+- Conexão revogada continua com a atividade legível pelo `id` até a limpeza de 12 meses. Até a
+  F2 ela sumia da lista; a partir da F3 pode aparecer nela (abaixo).
+
+Lista de conexões (F3): `revoked_at` é `null` para conexão ativa e RFC 3339 para desconectada.
+
+- **Entram:** todas as ativas **e** as desconectadas com **ao menos uma escrita `committed`**,
+  revogadas há **≤ 12 meses**. Desconectada sem atividade não aparece.
+- **Ordem:** ativas primeiro (`last_used_at` desc, nulls por último, depois `created_at` desc);
+  depois as desconectadas (`revoked_at` desc).
+- `GET /v2/mcp/connections/:id/activity` funciona igual para a desconectada.
+  `DELETE /v2/mcp/connections/:id` em conexão já desconectada → `404`.
+- Web e mobile: estado "Desconectadas", sem botão de desconectar, com "Desconectada em
+  dd/mm/aaaa" e a mesma "Atividade da IA" das ativas. "Desconectar todas" (com confirmação)
+  aparece com ≥ 1 conexão ativa. "IAs conectadas" continua só aparecendo para quem tem ao menos
+  uma `McpConnection` (ativa ou presente na lista).
+
+#### Endurecimento (F3)
+
+- **`Origin`:** presente e fora da allowlist → `403` no `/mcp` (já era) e também em
+  `/oauth/token`, `/oauth/register` e `/oauth/revoke`. Allowlist: `https://claude.ai`,
+  `https://claude.com`, `https://chatgpt.com` e `WEB_APP_URL`. Sem `Origin` (chamada
+  servidor→servidor) passa.
+- **CORS por endpoint:** discovery (`/.well-known/*`) com `Access-Control-Allow-Origin: *`, sem
+  credenciais; `/oauth/token|register|revoke` e `/mcp` só para a allowlist, sem credenciais;
+  `/oauth/authorize` sem CORS (é navegação).
+- **Rate limit por IP**, em memória (1 instância), além do limite por conexão (§5):
+  `/oauth/authorize` 30/min, `/oauth/register` 60/min, `/oauth/token` 120/min. Estourou →
+  `429` com `Retry-After`. O IP vem do `X-Forwarded-For` do Cloud Run por proxy confiável
+  configurado no Gin, nunca do header cru.
+- **CI:** job com `govulncheck ./...`; vulnerabilidade alcançável falha o build.
+- **Revisão de segurança dedicada** de `internal/mcp/**` e das rotas `/v2/mcp/**` contra a tabela
+  de ameaças abaixo; achados e correções ficam na SPEC-013@api. Achado alto é corrigido no PR;
+  baixo pode ficar como pendência listada.
+- **Fora da F3:** plano por claim do Firebase. O `/mcp` segue com o plano vindo só da
+  `Subscription`, como em "Por request ao `/mcp`".
 
 Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 
@@ -151,7 +199,8 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 - Escrita só por ID. Entidades devolvidas trazem `app_url` (deep link para o app).
 - **Texto vindo dos dados é dado não confiável.** Sai em campo próprio, truncado
   (`description` ≤ 200), sem caracteres de controle, bidi, zero-width ou Unicode Tags, e com
-  imagem/link markdown neutralizado. A mesma limpeza vale na entrada das escritas.
+  imagem/link markdown neutralizado. A mesma limpeza vale (F3) em todo texto de entrada das
+  tools de escrita (`description` etc.) e no `client_name` do DCR em `/oauth/register`.
 - **Erros de negócio:** `isError: true` com `error.code` ∈ `invalid_input`, `not_found` (que
   não distingue entidade de outro usuário), `limit_reached` (com `upgrade_url`),
   `confirmation_not_found`, `summary_mismatch`, `conflict` e `rate_limited`.
@@ -316,10 +365,11 @@ clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas co
 | Prompt injection pelos dados | Limpeza de texto na entrada e na saída; dado em campo próprio; instructions; duas fases |
 | Injeção cruzada / auto-confirmação | `summary` verificado no diálogo do host; uso único por conexão; raio de dano pequeno; cota; atividade + push |
 | Exfiltração pelo host | Sem canal de saída no servidor; tetos de período e página; markdown neutralizado; aviso no consentimento |
-| Cliente falso / phishing | Allowlist de `redirect_uri`; escrita opt-in; login recente; push de nova conexão |
-| Roubo de token | Opaco + hash, 1 h; rotação com detecção de reuso; revogação imediata |
+| Cliente falso / phishing | Allowlist de `redirect_uri`; escrita opt-in; login recente (≤ 5 min); push de nova conexão; `client_name` do DCR sanitizado |
+| Roubo de token | Opaco + hash, 1 h; rotação com detecção de reuso (tolerância de 30 s só no refresh); revogação imediata |
 | Confused deputy / IDOR | Só o nosso token com `resource` = `/mcp`; usecases escopados pelo `user_id`; `not_found` indistinguível |
-| DNS rebinding / DoS | `Origin` → 403; rate limit em `/authorize` e `/register`; `max-instances` 1 |
+| DNS rebinding / DoS | `Origin` → 403 no `/mcp` e `/oauth/*`; rate limit por IP em `/authorize`, `/register` e `/token`; CORS por endpoint; `max-instances` 1 |
+| Dependência vulnerável | `govulncheck` no CI; revisão de segurança dedicada (F3) |
 | Rug pull | Instructions e descrições versionadas aqui; snapshot no CI |
 | LGPD | Consentimento explícito e versionado; revogação; exclusão de conta limpa tudo |
 
@@ -329,7 +379,7 @@ clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas co
 |---|---|---|
 | **F1 — Portar** | Pacote `oauth` + migrations + testes do Rochatto; identidade Firebase; flag de beta; callbacks do Claude e do ChatGPT; tools de **leitura**; `api-mcp` em produção atrás da flag; pré-requisitos de plataforma | PKCE, resource, rotação, revogação imediata |
 | **F2 — Escrita** | `prepare_*` + `confirm_write`, `mcp_writes`, cotas, "IAs conectadas" e "Atividade da IA" no web e no mobile | Auto-confirmação, edição em massa, auditoria |
-| **F3 — Endurecer** | Tolerância no refresh; login recente; push de nova conexão + "desconectar todas"; "IAs conectadas" lista também as desconectadas, com a "Atividade da IA" delas; limpeza Unicode; `Origin` → 403; rate limit e CORS por endpoint; `govulncheck`; revisão de segurança dedicada | Phishing, roubo de token, injeção persistente, DoS |
+| **F3 — Endurecer** | Tolerância de 30 s no refresh; login recente (≤ 5 min); push de nova conexão + "desconectar todas"; "IAs conectadas" lista também as desconectadas, com a "Atividade da IA" delas; limpeza Unicode; `Origin` → 403; rate limit e CORS por endpoint; `govulncheck`; revisão de segurança dedicada | Phishing, roubo de token, injeção persistente, DoS |
 | **F4 — Abrir** | Beta fechado → todos (remove a flag); diretórios do Claude e do ChatGPT; "Conecte sua IA" | Distribuição |
 
 **Métricas:** % de MAU conectados; ≥ 3 escritas na 1ª semana; D30/D90 dos conectados vs.
