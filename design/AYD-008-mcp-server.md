@@ -201,9 +201,12 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 - **Entradas** (todas por ID; `amount` positivo; datas `YYYY-MM-DD`):
   - `prepare_movements { movements: [ { description, amount, date, category_id,
     subcategory_id?, wallet_id? | credit_card_id?, is_paid?, installments? } ] }` — 1 a 20.
-    Sem `wallet_id` nem `credit_card_id` → carteira padrão. `is_paid` padrão: `true` se a data
-    é hoje ou passada, `false` se futura; no cartão é sempre `false`. `installments` 2–24, só
-    com `credit_card_id`; `amount` é o total.
+    Sem `wallet_id` nem `credit_card_id` → carteira padrão, que hoje é a carteira única do
+    usuário; com mais de uma carteira, `invalid_input` (o domínio ainda não marca a padrão, ver
+    Q8). `is_paid` padrão: `true` se a data é hoje ou passada, `false` se futura; no cartão é
+    sempre `false`. `installments` 2–24, só com `credit_card_id`; `amount` é o total, dividido
+    igualmente entre as parcelas. Se a divisão não fecha em centavos, o `summary` mostra o total
+    ajustado (ex.: R$ 100,00 em 3x = 3 × R$ 33,33 = R$ 99,99) e sai um `warning`.
   - `prepare_movement_update { movement_id, description?, amount?, date?, category_id?,
     subcategory_id?, wallet_id?, is_paid? }` — só os campos enviados mudam; só a ocorrência
     (como "editar só esta" no app).
@@ -326,7 +329,7 @@ clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas co
 |---|---|---|
 | **F1 — Portar** | Pacote `oauth` + migrations + testes do Rochatto; identidade Firebase; flag de beta; callbacks do Claude e do ChatGPT; tools de **leitura**; `api-mcp` em produção atrás da flag; pré-requisitos de plataforma | PKCE, resource, rotação, revogação imediata |
 | **F2 — Escrita** | `prepare_*` + `confirm_write`, `mcp_writes`, cotas, "IAs conectadas" e "Atividade da IA" no web e no mobile | Auto-confirmação, edição em massa, auditoria |
-| **F3 — Endurecer** | Tolerância no refresh; login recente; push de nova conexão + "desconectar todas"; limpeza Unicode; `Origin` → 403; rate limit e CORS por endpoint; `govulncheck`; revisão de segurança dedicada | Phishing, roubo de token, injeção persistente, DoS |
+| **F3 — Endurecer** | Tolerância no refresh; login recente; push de nova conexão + "desconectar todas"; "IAs conectadas" lista também as desconectadas, com a "Atividade da IA" delas; limpeza Unicode; `Origin` → 403; rate limit e CORS por endpoint; `govulncheck`; revisão de segurança dedicada | Phishing, roubo de token, injeção persistente, DoS |
 | **F4 — Abrir** | Beta fechado → todos (remove a flag); diretórios do Claude e do ChatGPT; "Conecte sua IA" | Distribuição |
 
 **Métricas:** % de MAU conectados; ≥ 3 escritas na 1ª semana; D30/D90 dos conectados vs.
@@ -349,3 +352,5 @@ até 24 h.
 - **Q5:** desfazer (`undo_last_write`), junto com a decisão sobre remoção.
 - **Q6:** persona de adoção (usuário que já paga IA); validar e registrar no PROD.
 - **Q7:** reset de senha no Firebase derrubar as conexões automaticamente.
+- **Q8:** carteira padrão no domínio: campo na `Wallet`, no máximo uma por usuário, em issue e
+  PR próprios. Até lá, a padrão das tools é a carteira única do usuário.
