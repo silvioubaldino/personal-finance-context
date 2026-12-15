@@ -14,7 +14,7 @@ owner: Silvio Ubaldino
 ## Estado do produto
 - **Produto:** Personal Finance
 - **Repos:** context (este) · api (`personal-finance`) · web (`personal-finance-frontend-v2`) · mobile (`personal-finance-mobile`)
-- **Fase atual:** Execução — produto em produção (com cobrança via Stripe/RevenueCat); documentação compartilhada em backfill (PROD/REQ/GLO preenchidos; AYDs reais registrados — AYD-002 monitoramento (sem SPEC), AYD-003 análises financeiras (com SPEC nos três repos), AYD-004 import de fatura de cartão (SPEC-001 nos três repos, em implementação), AYD-005 transferência interna (parcialmente implementada, com SPEC no mobile), AYD-005 planejamentos orçado×realizado, AYD-006 categoria de fallback do import, AYD-007 adiantamento de fatura (SPEC-010@api, SPEC-003@web, SPEC-005@mobile), AYD-008 servidor MCP (F1 implementada: SPEC-011@api, SPEC-004@web; F2 em implementação: SPEC-012@api, SPEC-005@web, SPEC-006@mobile; F3: SPEC-013@api, SPEC-006@web, SPEC-007@mobile); ROAD e ADRs ainda pendentes)
+- **Fase atual:** Execução — produto em produção (com cobrança via Stripe/RevenueCat); documentação compartilhada em backfill (PROD/REQ/GLO preenchidos; AYDs reais registrados — AYD-002 monitoramento (sem SPEC), AYD-003 análises financeiras (com SPEC nos três repos), AYD-004 import de fatura de cartão (SPEC-001 nos três repos, em implementação), AYD-005 transferência interna (parcialmente implementada, com SPEC no mobile), AYD-005 planejamentos orçado×realizado, AYD-006 categoria de fallback do import, AYD-007 adiantamento de fatura (SPEC-010@api, SPEC-003@web, SPEC-005@mobile), AYD-008 servidor MCP (F1 implementada: SPEC-011@api, SPEC-004@web; F2 em implementação: SPEC-012@api, SPEC-005@web, SPEC-006@mobile; F3: SPEC-013@api, SPEC-006@web, SPEC-007@mobile; F4: SPEC-014@api, SPEC-007@web, SPEC-008@mobile); ROAD e ADRs ainda pendentes)
 
 ## Grafo de documentos
 | Camada | ID | Documento | Status | Refina | Detalhado por |
@@ -29,7 +29,7 @@ owner: Silvio Ubaldino
 | Design       | AYD-005  | Planejamentos — orçado × realizado (agregação no servidor) | draft | REQ-001 | — (nenhuma SPEC ainda) |
 | Design       | AYD-006  | Categoria de fallback do import (entrada não categorizada) | draft | REQ-001 | — (nenhuma SPEC ainda) |
 | Design       | AYD-007  | Adiantamento de fatura de cartão de crédito | draft | REQ-001 | SPEC-010@api, SPEC-003@web, SPEC-005@mobile |
-| Design       | AYD-008  | MCP server — IAs externas leem, adicionam e editam (com confirmação) | draft | REQ-001 | SPEC-011@api, SPEC-004@web (F1); SPEC-012@api, SPEC-005@web, SPEC-006@mobile (F2); SPEC-013@api, SPEC-006@web, SPEC-007@mobile (F3) |
+| Design       | AYD-008  | MCP server — IAs externas leem, adicionam e editam (com confirmação) | draft | REQ-001 | SPEC-011@api, SPEC-004@web (F1); SPEC-012@api, SPEC-005@web, SPEC-006@mobile (F2); SPEC-013@api, SPEC-006@web, SPEC-007@mobile (F3); SPEC-014@api, SPEC-007@web, SPEC-008@mobile (F4) |
 | Roadmap      | ROAD-001 | Roadmap            | draft    | PROD-001 | — |
 | Decisão prod | PDR-001  | (exemplo)          | accepted | —        | — |
 | Decisão arq  | ADR-001  | (exemplo)          | accepted | —        | — |
@@ -68,14 +68,17 @@ PROD-001
    │          │  │                                     ├─ SPEC-003@web
    │          │  │                                     └─ SPEC-005@mobile
    │          │  └ revisa as camadas de "itens que não pertencem à fatura" do AYD-004
-   │          └ AYD-008 (servidor MCP: ler/adicionar/editar com confirmação, F3 em contrato) ─┬─ SPEC-011@api (F1)
+   │          └ AYD-008 (servidor MCP: ler/adicionar/editar com confirmação, F4 em contrato) ─┬─ SPEC-011@api (F1)
    │             │                                                                              ├─ SPEC-004@web (F1)
    │             │                                                                              ├─ SPEC-012@api (F2)
    │             │                                                                              ├─ SPEC-005@web (F2)
    │             │                                                                              ├─ SPEC-006@mobile (F2)
    │             │                                                                              ├─ SPEC-013@api (F3)
    │             │                                                                              ├─ SPEC-006@web (F3)
-   │             │                                                                              └─ SPEC-007@mobile (F3)
+   │             │                                                                              ├─ SPEC-007@mobile (F3)
+   │             │                                                                              ├─ SPEC-014@api (F4)
+   │             │                                                                              ├─ SPEC-007@web (F4)
+   │             │                                                                              └─ SPEC-008@mobile (F4)
    │             └ reusa os recortes de "realizado" de AYD-003/AYD-005
    └─ ROAD-001
 (PDR / ADR / ARCH / GLO referenciados transversalmente por todos)
