@@ -179,9 +179,10 @@ Lista de conexões (F3): `revoked_at` é `null` para conexão ativa e RFC 3339 p
 - **Rate limit por IP**, em memória (1 instância), além do limite por conexão (§5):
   `/oauth/authorize` 30/min, `/oauth/register` 60/min, `/oauth/token` 120/min, `/oauth/revoke` 60/min. Estourou →
   `429` com `Retry-After`. O IP vem do `X-Forwarded-For` do Cloud Run por proxy confiável
-  configurado no Gin, nunca do header cru.
+  configurado no Gin, nunca do header cru. IPv6 conta por prefixo /64 (IPv4 mapeado conta como
+  IPv4), para que girar endereços do mesmo bloco não fure o limite.
 - **Clientes órfãos:** `/oauth/register` limita clientes registrados e nunca ativados a **20 por
-  IP**; acima disso, `429` com `Retry-After`. O teto global de órfãos continua valendo.
+  IP** (mesma chave do rate limit); acima disso, `429` com `Retry-After`. O teto global de órfãos continua valendo.
 - **CI:** job com `govulncheck ./...`; vulnerabilidade alcançável falha o build.
 - **Revisão de segurança dedicada** de `internal/mcp/**` e das rotas `/v2/mcp/**` contra a tabela
   de ameaças abaixo; achados e correções ficam na SPEC-013@api. Achado alto é corrigido no PR;
@@ -281,7 +282,9 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 
 Em memória (exatas com 1 instância): 120 tool calls/min e 30 prévias/min por conexão. Escritas:
 100/dia por usuário (dia de `America/Sao_Paulo`), contadas nas `mcp_writes` `committed`;
-verificada no `prepare_*` e de novo no `confirm_write`. Estourou qualquer uma → `rate_limited`.
+verificada no `prepare_*` e de novo no `confirm_write`, com as confirmações do mesmo usuário
+serializadas no banco (lock por usuário na transação), para que confirmações simultâneas não
+passem do teto. Estourou qualquer uma → `rate_limited`.
 Os `Limits` do free (RN-03) valem por cima, pelo próprio usecase → `limit_reached` com
 `upgrade_url` (`${WEB_APP_URL}/upgrade`).
 
@@ -354,11 +357,11 @@ Termos no GLO: `McpConnection` e `WriteConfirmation`.
 |---|---|
 | `oauth_clients`, `oauth_authorization_requests`, `oauth_tokens` | Como no Rochatto |
 | `oauth_connections` | = `McpConnection` (`user_id`, `client_id`, `scopes`, `last_used_at`, `revoked_at`) |
-| `mcp_writes` | = `WriteConfirmation`: `args`, `summary`, `status` (`pending`/`committed`/`expired`), `before`/`after` jsonb, `entity_ids`, timestamps. Cobre prévia, uso único, idempotência, auditoria, cota e "Atividade da IA" (~0,5 KB por escrita: < US$ 1,10/mês com 10 mil conectados) |
+| `mcp_writes` | = `WriteConfirmation`: `args`, `summary`, `status` (`pending`/`committed`/`expired`; `expired` = prévia vencida que alguém tentou confirmar, e o `confirm_write` responde como inexistente), `before`/`after` jsonb, `entity_ids`, timestamps. Cobre prévia, uso único, idempotência, auditoria, cota e "Atividade da IA" (~0,5 KB por escrita: < US$ 1,10/mês com 10 mil conectados) |
 
 Leituras vão para log estruturado, sem argumentos. O job diário `/jobs/mcp-cleanup` apaga
 pedidos de autorização vencidos, tokens expirados há mais de 7 dias, conexões nunca ativadas e
-clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas com mais de 12 meses.
+clientes órfãos (F1); a partir da F2, também `pending` e `expired` vencidos e escritas com mais de 12 meses.
 
 ## Segurança
 
