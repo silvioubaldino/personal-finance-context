@@ -180,6 +180,8 @@ Lista de conexões (F3): `revoked_at` é `null` para conexão ativa e RFC 3339 p
   `/oauth/authorize` 30/min, `/oauth/register` 60/min, `/oauth/token` 120/min. Estourou →
   `429` com `Retry-After`. O IP vem do `X-Forwarded-For` do Cloud Run por proxy confiável
   configurado no Gin, nunca do header cru.
+- **Clientes órfãos:** `/oauth/register` limita clientes registrados e nunca ativados a **20 por
+  IP**; acima disso, `429` com `Retry-After`. O teto global de órfãos continua valendo.
 - **CI:** job com `govulncheck ./...`; vulnerabilidade alcançável falha o build.
 - **Revisão de segurança dedicada** de `internal/mcp/**` e das rotas `/v2/mcp/**` contra a tabela
   de ameaças abaixo; achados e correções ficam na SPEC-013@api. Achado alto é corrigido no PR;
@@ -368,7 +370,7 @@ clientes órfãos (F1); a partir da F2, também `pending` vencidos e escritas co
 | Cliente falso / phishing | Allowlist de `redirect_uri`; escrita opt-in; login recente (≤ 5 min); push de nova conexão; `client_name` do DCR sanitizado |
 | Roubo de token | Opaco + hash, 1 h; rotação com detecção de reuso (tolerância de 30 s só no refresh); revogação imediata |
 | Confused deputy / IDOR | Só o nosso token com `resource` = `/mcp`; usecases escopados pelo `user_id`; `not_found` indistinguível |
-| DNS rebinding / DoS | `Origin` → 403 no `/mcp` e `/oauth/*`; rate limit por IP em `/authorize`, `/register` e `/token`; CORS por endpoint; `max-instances` 1 |
+| DNS rebinding / DoS | `Origin` → 403 no `/mcp` e `/oauth/*`; rate limit por IP em `/authorize`, `/register` e `/token`; máx. 20 clientes órfãos por IP; CORS por endpoint; `max-instances` 1 |
 | Dependência vulnerável | `govulncheck` no CI; revisão de segurança dedicada (F3) |
 | Rug pull | Instructions e descrições versionadas aqui; snapshot no CI |
 | LGPD | Consentimento explícito e versionado; revogação; exclusão de conta limpa tudo |
