@@ -621,18 +621,14 @@ até 24 h.
   artefato; a prévia grava um `McpWrite` `pending`, interno e invisível ao usuário. Mantido
   `true` (sem diálogo de permissão na prévia, só no `confirm_write`); se a revisão recusar,
   muda para `false` sem outra mudança de contrato.
-- **Q11 (F5):** precedência da categoria. Proposta: `category_id` da linha > histórico > fallback,
-  com as instructions pedindo para a IA deixar vazio. Alternativa: histórico vence o palpite da IA
-  (aí a IA não consegue corrigir uma categoria que o usuário pediu).
-- **Q12 (F5):** tudo ou nada vs parcial. Proposta: tudo ou nada (como `prepare_movements`).
-  O app hoje grava parcial e devolve `errors`; no MCP, parcial sem o usuário ver é pior.
-- **Q13 (F5):** pagamento de fatura no import do extrato. Proposta: fora na F5 (linha não entra,
-  com aviso). Se as métricas mostrarem atrito, uma fase futura liga ao `PayInvoice`/`AdvancePayment`
-  com aviso explícito no `summary`.
-- **Q14 (F5):** cota. Proposta: um import conta uma escrita (até 100 linhas). Alternativa: contar
-  por linha, o que esgota a cota de 100/dia com um extrato.
+- **Q11 (F5), decidida em 16/12:** precedência da categoria: `category_id` da linha > histórico >
+  fallback, com as instructions pedindo para a IA deixar vazio.
+- **Q12 (F5), decidida em 16/12:** tudo ou nada, como `prepare_movements` (o app grava parcial).
+- **Q13 (F5), decidida em 16/12:** pagamento de fatura no import do extrato fica fora da F5 (a
+  linha não entra, com aviso). Ligar ao `PayInvoice`/`AdvancePayment` só numa fase futura.
+- **Q14 (F5), decidida em 16/12:** um import conta uma escrita na cota diária (até 100 linhas).
 - **Q15 (F5):** o `confirm-invoice` do app não checa o limite mensal de movimentações do free (o
   `confirm` do extrato checa). O MCP segue o app; se for bug, a correção é no usecase e vale para os
   dois.
-- **Q16 (F5):** recorrência no extrato. Proposta: sem vínculo na F5; o aviso de possível duplicata
-  pega a ocorrência já lançada. Ligar ao caminho de recorrência do app só com demanda.
+- **Q16 (F5), decidida em 16/12:** sem vínculo com recorrência no extrato; o aviso de possível
+  duplicata pega a ocorrência já lançada.
