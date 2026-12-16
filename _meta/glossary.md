@@ -3,7 +3,7 @@ id: GLO
 type: glossary
 title: Linguagem ubíqua do domínio
 status: approved
-updated: 2026-11-26
+updated: 2026-12-16
 owner: <nome>
 related: []
 ---
@@ -33,7 +33,7 @@ mobile "falarem a mesma língua": um termo, uma definição.
 | **InvoiceAdvancePayment** _(Adiantamento de fatura)_ | Pagamento de **parte** de uma `Invoice` ainda não paga, feito antes do pagamento que a quita (ex.: pagar R$ 150 da fatura de janeiro no dia 11/01). Debita a `Wallet` na data e libera limite do `CreditCard`; a `Invoice` segue aberta pelo restante. Nasce do botão no app ou do import do extrato bancário — nunca do import da fatura do cartão. Modelado como `Movement` de `type_payment: invoice_advance_payment` (a quitação segue `invoice_payment`); fica fora do "realizado", como qualquer pagamento de fatura. Ver AYD-007. | "pagamento parcial" (no app é pagar **menos que o total na quitação** e levar o resto à fatura seguinte), "antecipação" (no banco, "antecipação de parcelas" é quitar parcelas futuras de uma compra — outro conceito) |
 | **McpConnection** _(Conexão de IA)_ | Autorização que o `User` concede a um cliente MCP externo (a IA dele: Claude, ChatGPT etc.) para acessar seus dados financeiros pelo servidor MCP, com escopos (`finance:read`, `finance:write` — só leitura por padrão). Nasce no consentimento OAuth, é listada (com a atividade de escrita) e revogada em Configurações; revogada, a próxima chamada da IA já é recusada. Não é o `Agent` (a IA interna do app). Ver AYD-008. | "integração" isolado, "conector" (é o nome do lado da IA, não do nosso domínio), "Agent", "MCP" na interface |
 | **WriteConfirmation** _(Confirmação de escrita)_ | Escrita pedida por uma IA via MCP (criar/editar): nasce **pendente** com uma prévia (resumo, efeitos, antes → depois) e só é aplicada quando confirmada pelo `User` dentro do prazo, uma única vez, pela mesma `McpConnection`. Depois de aplicada, fica como histórico ("Atividade da IA") com o antes e o depois. Ver AYD-008. | "aprovação" genérica, "draft", "transação" |
-| **Statement** _(Extrato Importado)_ | Arquivo (PDF ou imagem) de extrato bancário enviado pelo usuário; o sistema usa IA/visão computacional para extrair `Movement`s candidatos, com deduplicação por hash de idempotência (valor + data + descrição) antes da importação em lote. | "import" isolado, "upload" isolado |
+| **Statement** _(Extrato Importado)_ | Arquivo (PDF ou imagem) de extrato bancário enviado pelo usuário; o sistema usa IA/visão computacional para extrair `Movement`s candidatos, com deduplicação por hash de idempotência (valor + data + descrição) antes da importação em lote. Pelo MCP (AYD-008, F5), quem lê o arquivo é a IA do próprio usuário, que manda as linhas já extraídas; a deduplicação e as regras do import são as mesmas. | "import" isolado, "upload" isolado |
 | **Plan** _(Plano)_ | Nível de acesso do usuário: `free` ou `plus`. `free` tem `Limits` aplicados; `plus` (via `Subscription` ativa) não tem. | "premium" no lugar de "Plus" — o nome canônico do plano pago é **Plus** |
 | **Subscription** _(Assinatura)_ | Vínculo do usuário a uma `SubscriptionPlan` paga, com origem (`stripe`, `iap` via RevenueCat/Apple/Google, ou `mp`/Mercado Pago legado), status (`pending`/`active`/`cancelled`/`expired`/`paused`/`past_due`) e período corrente. | — |
 | **SubscriptionPlan** _(Plano de Assinatura)_ | Definição comercial de um plano pago: nome, preço, moeda e frequência de cobrança. | "tier" isolado |

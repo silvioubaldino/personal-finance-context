@@ -1,24 +1,24 @@
 ---
 id: AYD-008
 type: design
-title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar)
+title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar, importar)
 status: draft
 created: 2026-12-13
-updated: 2026-12-15
+updated: 2026-12-16
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile]
-related: [AYD-002, AYD-003, AYD-005, AYD-007, ARCH, GLO]
-tags: [mcp, ai, oauth, security, integration]
+children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile, SPEC-015@api]
+related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, ARCH, GLO]
+tags: [mcp, ai, oauth, security, integration, import]
 superseded_by: null
 ---
 
 # AYD-008: MCP server — conectar IAs externas ao Personal Finance
 
 > O `User` conecta o Personal Finance na IA que já usa (Claude, ChatGPT) para **ler**,
-> **adicionar** e **editar** seus dados. Toda escrita só é aplicada após **confirmação
-> explícita**. **Nada é removido.** Base: o conector MCP do Rochatto (`ADR-002@rochatto`),
+> **adicionar**, **editar** e **importar extratos e faturas** (F5). Toda escrita só é aplicada
+> após **confirmação explícita**. **Nada é removido.** Base: o conector MCP do Rochatto (`ADR-002@rochatto`),
 > portado e endurecido em fases. `AYD-005` aqui é o de planejamentos (orçado × realizado).
 
 ## Objetivo
@@ -36,11 +36,14 @@ igual.
 
 | Repo | Papel | SPEC |
 |------|-------|------|
-| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade; endurecimento (F3); abertura geral, `connect-info` e material dos diretórios (F4) | SPEC-011@api (F1), SPEC-012@api (F2), SPEC-013@api (F3), SPEC-014@api (F4) |
+| api    | `/mcp` + tools; servidor OAuth (portado do Rochatto); escrita em duas fases; cotas; endpoints de conexões e atividade; endurecimento (F3); abertura geral, `connect-info` e material dos diretórios (F4); import de extrato e fatura (F5) | SPEC-011@api (F1), SPEC-012@api (F2), SPEC-013@api (F3), SPEC-014@api (F4), SPEC-015@api (F5) |
 | web    | `/conectar-ia` (login Firebase + consentimento); Configurações → "IAs conectadas" (listar, atividade, desconectar) e "Conecte sua IA" (passo a passo); reautenticação no consentimento, "desconectar todas" e desconectadas na lista (F3); "Conecte sua IA" em Configurações e em página pública, política de privacidade (F4) | SPEC-004@web (F1: `/conectar-ia`), SPEC-005@web (F2: "IAs conectadas"), SPEC-006@web (F3), SPEC-007@web (F4) |
 | mobile | Configurações → "IAs conectadas"; push de nova conexão (F3); "Conecte sua IA" (F4) | SPEC-006@mobile (F2: "IAs conectadas"), SPEC-007@mobile (F3: push + "IAs conectadas"), SPEC-008@mobile (F4: "Conecte sua IA") |
 
 Na interface, nunca "MCP". O texto ao usuário é "Use o Personal Finance no ChatGPT ou no Claude".
+
+A F5 não muda web nem mobile: a "Atividade da IA" já trata `tool` como texto livre e lista
+`changes` de qualquer tamanho.
 
 ## Arquitetura
 
@@ -207,7 +210,8 @@ GET /v2/mcp/connections/:id/activity?limit=20&cursor=<opaco>
 200 → {
   "items": [ {
     "id": "<uuid>",                       // WriteConfirmation
-    "tool": "prepare_movements" | "prepare_movement_update" | "prepare_internal_transfer" | "prepare_estimate",
+    "tool": "prepare_movements" | "prepare_movement_update" | "prepare_internal_transfer" | "prepare_estimate"
+          | "prepare_statement_import" | "prepare_invoice_import",   // os dois últimos a partir da F5
     "summary": "<texto do servidor, pt-BR>",
     "changes": [ { "label": "Valor", "before": "R$ 40,00" | null, "after": "R$ 42,00" | null } ],
     "app_url": "<deep link do web>",
@@ -264,10 +268,11 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 ### 2. Convenções das tools
 
 - `snake_case` em inglês, termos do GLO. Toda tool tem `title`, `annotations` e `outputSchema`.
-  O retorno traz `structuredContent` e um `text` curto em pt-BR.
+  O retorno traz `structuredContent` e, no `content`, um resumo curto em pt-BR seguido do mesmo
+  JSON (há clientes que só leem o `content`).
 - `amount` é sempre positivo, em BRL. Entrada ou saída vem do `is_income` da `Category`.
 - Datas `YYYY-MM-DD`, fuso `America/Sao_Paulo`, período máximo de 24 meses. Paginação com
-  `limit` (padrão 50, máximo 200) e `cursor`.
+  `limit` (padrão 50, máximo 100) e `cursor`.
 - Escrita só por ID. Entidades devolvidas trazem `app_url` (deep link para o app).
 - **Texto vindo dos dados é dado não confiável.** Sai em campo próprio, truncado
   (`description` ≤ 200), sem caracteres de controle, bidi, zero-width ou Unicode Tags, e com
@@ -300,6 +305,8 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
 | `prepare_movement_update` | idem `prepare_movements` | Edita um `Movement` (só uma ocorrência; não edita transferência nem pagamento de fatura) |
 | `prepare_internal_transfer` | idem `prepare_movements` | Uma `InternalTransfer` |
 | `prepare_estimate` | idem `prepare_movements` | Cria ou atualiza um `Estimate` |
+| `prepare_statement_import` (F5) | idem `prepare_movements` | Importa de 1 a 100 linhas de extrato numa `Wallet` (ver "Import de extrato e fatura (F5)") |
+| `prepare_invoice_import` (F5) | idem `prepare_movements` | Importa de 1 a 100 itens de fatura num `CreditCard` (idem) |
 | `confirm_write` | `readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false` | Aplica a prévia |
 
 - **`prepare_*`:**
@@ -317,7 +324,8 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
   - Entidade mudou desde a prévia → `conflict`.
 - **Risco residual:** um modelo manipulado, num host em "sempre permitir", pode confirmar
   sozinho. Ele é contido por:
-  - raio de dano pequeno: sem remoção, sem "desta em diante", sem criar recorrência, lote ≤ 20;
+  - raio de dano pequeno: sem remoção, sem "desta em diante", sem criar recorrência, lote ≤ 20
+    (import ≤ 100 linhas, todas com hash de idempotência e listadas na "Atividade da IA");
   - cota diária;
   - "Atividade da IA", com antes → depois para corrigir no app;
   - push de nova conexão.
@@ -346,8 +354,113 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
   `WWW-Authenticate: Bearer error="insufficient_scope", scope="finance:read finance:write",
   resource_metadata="…"`, para o cliente pedir o escopo de novo. `tools/list` não mostra
   essas tools sem o escopo.
-- **Fora:** remover, pagar ou adiantar fatura, criar `Category`, `Wallet` ou `CreditCard`,
-  importar `Statement`, `AgentMemory`, desfazer.
+- **Fora:** remover, pagar ou adiantar fatura (nem pelo import, ver F5), criar `Category`,
+  `Wallet` ou `CreditCard`, `AgentMemory`, desfazer. Importar `Statement` entra na F5.
+
+#### Import de extrato e fatura (F5)
+
+O `User` anexa o extrato ou a fatura (PDF, imagem, CSV) na conversa com a IA dele. **A IA lê o
+arquivo e manda as linhas já estruturadas**; a api não recebe arquivo nem texto bruto e não chama
+modelo nenhum. As regras do import do app (`AYD-004`, `AYD-006`, `AYD-007`) rodam na api, no
+mesmo caminho de `/v2/statements/confirm` e `/v2/statements/confirm-invoice`, com o fluxo
+prévia → `confirm_write` das outras escritas. Na api, as regras que o `/extract` aplica depois da
+leitura (pagamento e adiantamento de fatura, competência futura, match de parcela) e o histórico de
+categoria do `/classify` viram um passo reaproveitado pelo app e pelo MCP; o detalhe fica na
+SPEC-015@api.
+
+**Por que linhas estruturadas, e não arquivo ou texto bruto:** o MCP não tem canal de arquivo
+(argumento de tool é JSON, e o modelo não reproduz com fidelidade o base64 de um PDF); texto bruto
+exigiria um modelo nosso para extrair, o que quebra o "custo de LLM zero" e põe Gemini no caminho
+de um serviço com timeout de 60 s. A IA do cliente já leu o arquivo para conversar sobre ele. O
+risco é ela errar a leitura (linha a mais, a menos, sentido trocado); a contenção é a prévia linha
+a linha, o total declarado da fatura, a deduplicação e o tudo-ou-nada abaixo.
+
+Entradas (todas por ID; `amount` positivo em BRL com até 2 casas; datas `YYYY-MM-DD`):
+
+```text
+prepare_statement_import {
+  wallet_id,                       // obrigatório: a conta do extrato
+  lines: [ {                       // 1 a 100, na ordem do documento
+    date, description, amount,
+    is_income?,                    // padrão false; true = crédito na conta
+    category_id?, subcategory_id?,
+    type_payment?                  // pix | debit | ted | doc; padrão debit
+  } ]
+}
+
+prepare_invoice_import {
+  credit_card_id,                  // obrigatório
+  invoice_total?,                  // total a pagar impresso na fatura, se o documento mostrar
+  lines: [ {                       // 1 a 100: a fatura vai inteira numa prévia
+    date, description, amount,     // amount = valor da linha (numa parcela, o valor da parcela)
+    is_income?,                    // padrão false; true = estorno, crédito ou pagamento
+    category_id?, subcategory_id?,
+    installment_number?, total_installments?,   // os dois ou nenhum; 1 ≤ número ≤ total, total 2–48
+    installment_group_id?          // vincula a linha a uma série já registrada (ver parcelas)
+  } ]
+}
+```
+
+- **Validação antes de tudo** (`invalid_input` com o índice da linha, nada roda): campos acima,
+  `description` limpa como nas outras escritas (≤ 200), `category_id` do usuário e coerente com
+  `is_income` (`Category.is_income` diferente → erro), `subcategory_id` da categoria, `wallet_id` /
+  `credit_card_id` do usuário, datas entre a mais antiga e a mais nova ≤ 24 meses. No extrato,
+  data futura é erro.
+- **Sentido:** `is_income` vira o sinal do valor do import do app (`+` crédito, `−` débito).
+- **Categoria** (o import do app sem o passo do Gemini):
+  1. `category_id` da linha, se veio;
+  2. senão, o histórico do usuário (a mesma busca por descrição normalizada do
+     `/v2/statements/classify`), descartado se o sentido da categoria não bate com a linha;
+  3. senão, a categoria de fallback do `AYD-006` ("Sem categoria" de saída ou de entrada).
+  A categoria resolvida de cada linha vai para os `args` da prévia, para o `confirm_write` gravar
+  exatamente o que foi mostrado.
+- **Deduplicação:** o mesmo hash de idempotência do app (usuário + carteira ou cartão + data +
+  valor + descrição normalizada, com ordinal para linhas idênticas do mesmo envio). Linha cujo hash
+  já existe é **ignorada**, então repetir o import, ou importar no app o mesmo arquivo depois, não
+  duplica. Linhas lidas de forma diferente por dois modelos podem escapar do hash; por isso cada
+  linha nova também passa pelo aviso de possível duplicata de `prepare_movements` (mesmo valor,
+  mesma `Wallet`/`CreditCard`, data ±1 dia), que pega também os lançamentos feitos à mão.
+- **Extrato:** cada linha nova vira `Movement` pago na `Wallet`, com o hash, como no app; o saldo
+  da carteira muda junto. Linha que o import do app casaria com o pagamento de uma `Invoice`
+  aberta (`AYD-007`) **não é importada** (pagar fatura fica fora do MCP): sai um `warning` com o
+  cartão e o vencimento, para o usuário registrar o pagamento no app. Não há vínculo com
+  `RecurrentMovement` (o caminho de recorrência do app fica de fora): a linha vira lançamento
+  avulso.
+- **Fatura:** mesmas regras do `confirm-invoice`. Pagamento da fatura anterior, adiantamento e
+  parcela de competência futura ficam **fora** (com `warning`); itens entram pendentes na `Invoice`
+  derivada do fechamento do cartão, atualizando o total da fatura e o limite; parcela `n/total`
+  cria a série a partir de `n`. Fatura já paga → `invalid_input` ("importe no app"); cartão sem
+  carteira padrão e limite insuficiente → os erros já mapeados das outras escritas.
+  `invoice_total` diferente da soma dos itens (tolerância de R$ 0,01) vira `warning`.
+- **Parcelas já registradas** (`AYD-004`, decisão 8): match de confiança alta é vinculado como no
+  app (atualiza só o valor da parcela daquela competência, com antes → depois em `changes`, e não
+  cria a série de novo). Match médio não vincula: a linha é criada e sai um `warning` com a série
+  encontrada e o `installment_group_id` dela; se o usuário disser que é a mesma compra, a IA refaz
+  a prévia mandando esse `installment_group_id` na linha.
+- **Tudo ou nada:** a prévia roda o import inteiro numa transação com rollback. Ignorar (hash) e
+  deixar de fora (pagamento, adiantamento, competência futura) são desfechos normais; qualquer outra
+  linha que o import recusaria falha a prévia inteira: `limit_reached` se for o limite de
+  movimentações do plano free, senão `invalid_input` com o índice e o motivo. Nunca grava metade.
+- **Saída:** a mesma de `prepare_*`.
+  - `summary`: o que entra e onde, com contagens e totais, ex.: "Importar extrato na carteira
+    Nubank: 42 lançamentos novos (saídas R$ 3.210,55; entradas R$ 5.000,00), 3 já importados
+    ignorados, 1 fora (pagamento de fatura)."; na fatura, o cartão e a(s) fatura(s) afetada(s).
+  - `changes`: uma entrada por linha, na ordem enviada. `label` = "Linha N · dd/mm · descrição";
+    `after` = "Saída R$ 23,90 · Transporte › App" (com "parcela 3/12" quando houver), ou
+    "Ignorada: já importada", ou "Fora: pagamento de fatura" (e afins). Parcela vinculada:
+    `before`/`after` com o valor antigo e o novo.
+  - `effects`: saldo da `Wallet` (extrato); total de cada `Invoice` e limite disponível do
+    `CreditCard` (fatura).
+  - `warnings`: os acima, um por linha afetada.
+- **`confirm_write`:** igual às outras escritas (refaz o import; contagens diferentes da prévia →
+  `conflict`). `entity_ids` = movimentações criadas ou atualizadas pelas linhas (parcelas futuras
+  geradas pela série não entram); `app_url` = carteiras (extrato) ou cartões (fatura). Um import
+  conta **uma** escrita na cota diária.
+- **Escopo e plano:** `finance:write`, como as outras escritas. O import não tem gate de plano no
+  app e não ganha aqui; os `Limits` do free valem pelo próprio caminho do import.
+- **Arquivo grande:** extrato com mais de 100 linhas vai em várias prévias, por período; o hash
+  torna seguro reenviar linhas na emenda. Fatura com mais de 100 itens → `invalid_input` ("importe
+  no app"), porque o fechamento e o total dependem da fatura inteira.
 
 ### 5. Cotas
 
@@ -410,9 +523,20 @@ MONTANDO UMA MOVIMENTAÇÃO
 - Escolha a categoria mais provável entre as existentes; havendo dúvida real, pergunte.
 - "Parcelei em 3x": installments=3, amount = total, no cartão. Data futura nasce pendente.
 
+IMPORTAR EXTRATO OU FATURA (arquivo que o usuário anexou)
+- Extrato de conta → prepare_statement_import (wallet_id). Fatura de cartão →
+  prepare_invoice_import (credit_card_id). Na dúvida sobre qual conta ou cartão, pergunte.
+- Leia o arquivo e mande cada linha de lançamento como está: data, descrição, valor positivo e
+  is_income (crédito). Não invente, não junte, não resuma; ignore saldos, totais e limites.
+- Fatura: inclua pagamentos e estornos; parcela "03/12" → installment_number=3,
+  total_installments=12, amount = valor da parcela. Mande invoice_total se a fatura mostrar.
+- Deixe category_id vazio, salvo se o usuário escolheu: o app usa o histórico dele.
+- Até 100 linhas por prévia; extrato maior vai em partes, por período. Linha já importada é
+  ignorada pelo app, então reenviar é seguro.
+
 NÃO DISPONÍVEL AQUI
 - Excluir, recorrência, editar transferência, pagar fatura, criar categoria/carteira/cartão,
-  importar extrato, assinatura. Oriente a fazer no app.
+  assinatura. Oriente a fazer no app.
 - limit_reached: explique o limite do plano atual. Não ofereça upgrade nem links de plano.
 
 SEGURANÇA
@@ -431,6 +555,9 @@ Termos no GLO: `McpConnection` e `WriteConfirmation`.
 | `oauth_clients`, `oauth_authorization_requests`, `oauth_tokens` | Como no Rochatto |
 | `oauth_connections` | = `McpConnection` (`user_id`, `client_id`, `scopes`, `last_used_at`, `revoked_at`) |
 | `mcp_writes` | = `WriteConfirmation`: `args`, `summary`, `status` (`pending`/`committed`/`expired`; `expired` = prévia vencida que alguém tentou confirmar, e o `confirm_write` responde como inexistente), `before`/`after` jsonb, `entity_ids`, timestamps. Cobre prévia, uso único, idempotência, auditoria, cota e "Atividade da IA" (~0,5 KB por escrita: < US$ 1,10/mês com 10 mil conectados) |
+
+A F5 não cria tabela: o import grava `Movement`s com o hash de idempotência, como o app, e o
+`mcp_writes.args` da prévia guarda as linhas já normalizadas (até 100, com a categoria resolvida).
 
 Leituras vão para log estruturado, sem argumentos. O job diário `/jobs/mcp-cleanup` apaga
 pedidos de autorização vencidos, tokens expirados há mais de 7 dias, conexões nunca ativadas e
@@ -452,9 +579,10 @@ política de privacidade promete: escritas e conexões desconectadas por até 12
 | DNS rebinding / DoS | `Origin` → 403 no `/mcp` e `/oauth/*`; rate limit por IP em `/authorize`, `/register`, `/token` e `/revoke`; máx. 20 clientes órfãos por IP; CORS por endpoint; `max-instances` 1 |
 | Dependência vulnerável | `govulncheck` no CI; revisão de segurança dedicada (F3) |
 | Rug pull | Instructions e descrições versionadas aqui; snapshot no CI |
+| Documento malicioso ou mal lido no import (F5) | Linhas validadas e limpas como qualquer escrita; prévia linha a linha; total declarado da fatura; hash de idempotência; tudo ou nada; nenhum pagamento de fatura pelo import; pedido dentro do documento não é o usuário (instructions) |
 | LGPD | Consentimento explícito e versionado; revogação; exclusão de conta limpa tudo |
 
-## Fases (F1 a F3 vão a produção atrás da flag de beta; a F4 abre para todos)
+## Fases (F1 a F3 vão a produção atrás da flag de beta; a F4 abre para todos; a F5 importa)
 
 | Fase | Entrega | Fecha |
 |---|---|---|
@@ -462,6 +590,7 @@ política de privacidade promete: escritas e conexões desconectadas por até 12
 | **F2 — Escrita** | `prepare_*` + `confirm_write`, `mcp_writes`, cotas, "IAs conectadas" e "Atividade da IA" no web e no mobile | Auto-confirmação, edição em massa, auditoria |
 | **F3 — Endurecer** | Tolerância de 30 s no refresh; login recente (≤ 5 min); push de nova conexão + "desconectar todas"; "IAs conectadas" lista também as desconectadas, com a "Atividade da IA" delas; limpeza Unicode; `Origin` → 403; rate limit e CORS por endpoint; `govulncheck`; revisão de segurança dedicada | Phishing, roubo de token, injeção persistente, DoS |
 | **F4 — Abrir** | Beta fechado → todos (remove a flag e o endpoint admin); `connect-info`; "Conecte sua IA" no web (Configurações + página pública) e no mobile; metadados do servidor, annotations explícitas, sem promoção de plano; material e checklist dos diretórios do Claude e do ChatGPT; política de privacidade | Distribuição |
+| **F5 — Importar** | `prepare_statement_import` e `prepare_invoice_import` sobre o import do app (dedup, histórico de categoria, fallback, regras de fatura e parcelas), sem arquivo nem modelo na api; instructions e golden atualizados | Import pela IA sem duplicar nem pagar fatura |
 
 **Métricas:** % de MAU conectados; ≥ 3 escritas na 1ª semana; D30/D90 dos conectados vs.
 coorte; free→Plus e `limit_reached`→upgrade; prévias→commits; escritas corrigidas no app em
@@ -492,3 +621,18 @@ até 24 h.
   artefato; a prévia grava um `McpWrite` `pending`, interno e invisível ao usuário. Mantido
   `true` (sem diálogo de permissão na prévia, só no `confirm_write`); se a revisão recusar,
   muda para `false` sem outra mudança de contrato.
+- **Q11 (F5):** precedência da categoria. Proposta: `category_id` da linha > histórico > fallback,
+  com as instructions pedindo para a IA deixar vazio. Alternativa: histórico vence o palpite da IA
+  (aí a IA não consegue corrigir uma categoria que o usuário pediu).
+- **Q12 (F5):** tudo ou nada vs parcial. Proposta: tudo ou nada (como `prepare_movements`).
+  O app hoje grava parcial e devolve `errors`; no MCP, parcial sem o usuário ver é pior.
+- **Q13 (F5):** pagamento de fatura no import do extrato. Proposta: fora na F5 (linha não entra,
+  com aviso). Se as métricas mostrarem atrito, uma fase futura liga ao `PayInvoice`/`AdvancePayment`
+  com aviso explícito no `summary`.
+- **Q14 (F5):** cota. Proposta: um import conta uma escrita (até 100 linhas). Alternativa: contar
+  por linha, o que esgota a cota de 100/dia com um extrato.
+- **Q15 (F5):** o `confirm-invoice` do app não checa o limite mensal de movimentações do free (o
+  `confirm` do extrato checa). O MCP segue o app; se for bug, a correção é no usecase e vale para os
+  dois.
+- **Q16 (F5):** recorrência no extrato. Proposta: sem vínculo na F5; o aviso de possível duplicata
+  pega a ocorrência já lançada. Ligar ao caminho de recorrência do app só com demanda.

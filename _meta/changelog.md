@@ -3,7 +3,7 @@ id: META-changelog
 type: meta
 title: Changelog do repo de contexto
 status: approved
-updated: 2026-12-15
+updated: 2026-12-16
 owner: Silvio Ubaldino
 ---
 
@@ -30,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Started AYD-008 phase 5: AI assistants import bank statements and card invoices the user attaches in the chat; the app's import rules apply (duplicates skipped, category from history, invoice and installment rules), with a line-by-line preview, all or nothing [PR#25](https://github.com/silvioubaldino/personal-finance-context/pull/25)
 - Started AYD-008 phase 4: AI connections open to every user; "Connect your AI" guide on web settings, a public page and mobile; public connect info endpoint; explicit tool hints; no plan upsell in AI answers; directory listing kit; privacy policy covers AI connections [PR#24](https://github.com/silvioubaldino/personal-finance-context/pull/24)
 - Started AYD-008 phase 3: 30 s refresh grace, recent login (5 min) to approve, push per new connection, Origin check, CORS, per-IP rate limits (IPv6 per /64, 20 unused clients); disconnected assistants with activity listed for 12 months; daily write quota holds under simultaneous confirms; overdue previews marked expired [PR#23](https://github.com/silvioubaldino/personal-finance-context/pull/23)
 - Started AYD-008 phase 2: AI assistants add and edit movements, internal transfers and estimates with a server-written preview and explicit confirmation, under daily quotas; users see each connection's write activity in the web and mobile apps; every phase ships to production behind the beta flag; without a wallet, writes use the user's only wallet (a stored default wallet is open question Q8); installments split the total evenly with a warning when cents do not add up; phase 3 lists disconnected assistants with their activity [PR#22](https://github.com/silvioubaldino/personal-finance-context/pull/22)
