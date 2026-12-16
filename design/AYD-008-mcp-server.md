@@ -577,7 +577,7 @@ política de privacidade promete: escritas e conexões desconectadas por até 12
 | Roubo de token | Opaco + hash, 1 h; rotação com detecção de reuso (tolerância de 30 s só no refresh); revogação imediata |
 | Confused deputy / IDOR | Só o nosso token com `resource` = `/mcp`; usecases escopados pelo `user_id`; `not_found` indistinguível |
 | DNS rebinding / DoS | `Origin` → 403 no `/mcp` e `/oauth/*`; rate limit por IP em `/authorize`, `/register`, `/token` e `/revoke`; máx. 20 clientes órfãos por IP; CORS por endpoint; `max-instances` 1 |
-| Dependência vulnerável | `govulncheck` no CI; revisão de segurança dedicada (F3) |
+| Dependência vulnerável | Atualização de Go e dependências rastreada (U-73); `govulncheck` saiu do CI em 16/12; revisão de segurança dedicada (F3) |
 | Rug pull | Instructions e descrições versionadas aqui; snapshot no CI |
 | Documento malicioso ou mal lido no import (F5) | Linhas validadas e limpas como qualquer escrita; prévia linha a linha; total declarado da fatura; hash de idempotência; tudo ou nada; nenhum pagamento de fatura pelo import; pedido dentro do documento não é o usuário (instructions) |
 | LGPD | Consentimento explícito e versionado; revogação; exclusão de conta limpa tudo |
