@@ -30,7 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-- Updated AYD-008: AI connections use the same plan as the app (Firebase `plan` claim, 1-minute cache) instead of the active subscription record.
+- Updated AYD-008: AI connections use the same plan as the app (Firebase `plan` claim, 1-minute cache) instead of the active subscription record [PR#26](https://github.com/silvioubaldino/personal-finance-context/pull/26)
 - Started AYD-008 phase 5: AI assistants import bank statements and card invoices the user attaches in the chat; the app's import rules apply (duplicates skipped, category from history, invoice and installment rules), with a line-by-line preview, all or nothing [PR#25](https://github.com/silvioubaldino/personal-finance-context/pull/25)
 - Started AYD-008 phase 4: AI connections open to every user; "Connect your AI" guide on web settings, a public page and mobile; public connect info endpoint; explicit tool hints; no plan upsell in AI answers; directory listing kit; privacy policy covers AI connections [PR#24](https://github.com/silvioubaldino/personal-finance-context/pull/24)
 - Started AYD-008 phase 3: 30 s refresh grace, recent login (5 min) to approve, push per new connection, Origin check, CORS, per-IP rate limits (IPv6 per /64, 20 unused clients); disconnected assistants with activity listed for 12 months; daily write quota holds under simultaneous confirms; overdue previews marked expired [PR#23](https://github.com/silvioubaldino/personal-finance-context/pull/23)
