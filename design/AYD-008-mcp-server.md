@@ -61,6 +61,7 @@ A F5 não muda web nem mobile: a "Atividade da IA" já trata `tool` como texto l
 - **Pré-requisitos de plataforma:**
   - Neon pelo host `-pooler`, com `MaxOpenConns` ≈ 10 e `ConnMaxIdleTime` ≈ 2 min;
   - migrations fora do boot, porque são dois serviços com a mesma imagem;
+  - `GOOGLE_PROJECT_ID` e service account com `firebaseauth.users.get`, para ler o plano;
   - remover o `fmt.Println(dataSourceName)` em `gormpostgres.go`, que vaza a senha do banco.
 - **Custo de LLM:** zero, o modelo é do cliente. Estimativa marginal: US$ 0–2/mês com 100
   conectados e US$ 25–50/mês com 10 mil. Quem domina é a compute do Neon.
