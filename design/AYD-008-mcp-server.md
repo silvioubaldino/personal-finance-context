@@ -4,7 +4,7 @@ type: design
 title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar, importar)
 status: draft
 created: 2026-12-13
-updated: 2026-12-16
+updated: 2026-12-26
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
@@ -61,6 +61,7 @@ A F5 não muda web nem mobile: a "Atividade da IA" já trata `tool` como texto l
 - **Pré-requisitos de plataforma:**
   - Neon pelo host `-pooler`, com `MaxOpenConns` ≈ 10 e `ConnMaxIdleTime` ≈ 2 min;
   - migrations fora do boot, porque são dois serviços com a mesma imagem;
+  - `GOOGLE_PROJECT_ID` e service account com `firebaseauth.users.get`, para ler o plano;
   - remover o `fmt.Println(dataSourceName)` em `gormpostgres.go`, que vaza a senha do banco.
 - **Custo de LLM:** zero, o modelo é do cliente. Estimativa marginal: US$ 0–2/mês com 100
   conectados e US$ 25–50/mês com 10 mil. Quem domina é a compute do Neon.
@@ -120,9 +121,12 @@ GET  /v2/mcp/connect-info                       → { mcp_url, directories: { cl
   ação automática ao tocar, o usuário desconecta pela tela.
 - **Escopos:** `finance:read` e `finance:write`. No consentimento, a escrita é **opt-in**,
   desmarcada por padrão.
-- **Por request ao `/mcp`, uma query só:** token válido ⋈ conexão não revogada ⋈ plano vigente
-  (da `Subscription`); até a F3, também ⋈ flag de beta. Sem cache, então a revogação vale na
-  chamada seguinte.
+- **Por request ao `/mcp`, uma query só:** token válido ⋈ conexão não revogada; até a F3,
+  também ⋈ flag de beta. Sem cache, então a revogação vale na chamada seguinte.
+- **Plano:** o mesmo do app. Vem do claim `plan` do Firebase do dono da conexão, lido pelo
+  `user_id`: `plus` com `plan_expires_at` vencido, claim ausente ou desconhecido valem `free`.
+  Cache em memória de 1 minuto; se a consulta ao Firebase falhar, vale o último claim lido e,
+  sem nenhum, `free`. A tabela `Subscription` não decide o plano.
 - Sem token: `401 WWW-Authenticate: Bearer resource_metadata=…`. Sem `finance:write` numa
   escrita: `403 insufficient_scope`.
 - **Beta (F1 a F3):** flag por usuário no banco (`users.mcp_enabled`, padrão `false`), ligada
@@ -133,7 +137,7 @@ GET  /v2/mcp/connect-info                       → { mcp_url, directories: { cl
 
 - **Flag de beta:** `/mcp`, `GET /v2/mcp/authorize/requests/:id` e a decisão deixam de ler
   `users.mcp_enabled`; `PUT /admin/users/:id/mcp` é removido. Por request ao `/mcp` a query
-  vira: token válido ⋈ conexão não revogada ⋈ plano vigente. A coluna fica no banco sem uso
+  vira: token válido ⋈ conexão não revogada. A coluna fica no banco sem uso
   e é removida numa migration posterior, depois que `api` e `api-mcp` estiverem na F4 (as duas
   imagens não podem ler a coluna depois que ela sumir).
 - **`GET /v2/mcp/connect-info`** (público, sem login, `Cache-Control: public, max-age=300`):
@@ -260,8 +264,6 @@ Lista de conexões (F3): `revoked_at` é `null` para conexão ativa e RFC 3339 p
 - **Revisão de segurança dedicada** de `internal/mcp/**` e das rotas `/v2/mcp/**` contra a tabela
   de ameaças abaixo; achados e correções ficam na SPEC-013@api. Achado alto é corrigido no PR;
   baixo pode ficar como pendência listada.
-- **Fora da F3:** plano por claim do Firebase. O `/mcp` segue com o plano vindo só da
-  `Subscription`, como em "Por request ao `/mcp`".
 
 Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 
