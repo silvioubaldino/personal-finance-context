@@ -7,7 +7,7 @@ created: 2025-01-01
 updated: 2026-12-28
 owner: Silvio Ubaldino
 parents: [PROD-001]
-children: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013]
+children: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013, AYD-014]
 related: [GLO]
 tags: []
 superseded_by: null
@@ -21,8 +21,9 @@ superseded_by: null
 > financeiras, em design), `AYD-004` (import de fatura de cartão, refina RF-07, em design) e
 > `AYD-005` (planejamentos orçado × realizado, refina RF-05, aprovado), `AYD-006` (categoria
 > de fallback do import) `AYD-007` (adiantamento de fatura, refina RF-06 e RF-07, em
-> design), `AYD-008` (servidor MCP, refina RF-15, em design) e `AYD-009` a `AYD-013` (correções do
-> import, refinam RF-07, em design); o `AYD-001` no scaffold é só exemplo.
+> design), `AYD-008` (servidor MCP, refina RF-15, em design), `AYD-009` a `AYD-013` (correções do
+> import, refinam RF-07, em design) e `AYD-014` (dinheiro em centavos inteiros, refina RNF-05, em
+> design); o `AYD-001` no scaffold é só exemplo.
 
 ## Funcionais (RF)
 | ID | Requisito | Prioridade (MoSCoW) | Critério de aceite |
@@ -50,6 +51,7 @@ superseded_by: null
 | RNF-02 | Segurança | Dados financeiros isolados por usuário; comunicação via TLS; tokens via Firebase Auth | 100% das queries multi-tenant escopadas por `user_id` |
 | RNF-03 | Privacidade (LGPD) | `Agent` nunca armazena PII (CPF, e-mail, IP) em memória de longo prazo | 0 ocorrências de PII em `AgentMemory` |
 | RNF-04 | Disponibilidade | API disponível para uso diário do app | Meta formal pendente (depende de uma decisão de observabilidade ainda não formalizada como ADR) |
+| RNF-05 | Integridade | Dinheiro é inteiro em centavos no banco, na api e nos clientes (AYD-014); nenhum cálculo de valor usa ponto flutuante | 0 respostas com mais de 2 casas decimais em campo de dinheiro |
 
 ## Regras de negócio
 - RN-01: Toda `Movement` deve ter `Category` e `Subcategory` (obrigatório para relatórios e `Estimate`).

@@ -4,12 +4,12 @@ type: design
 title: Transferência interna entre carteiras
 status: draft
 created: 2026-08-20
-updated: 2026-08-20
+updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-003@mobile]
-related: [AYD-003, GLO]
+related: [AYD-003, AYD-014, GLO]
 tags: [wallet, movement, internal-transfer]
 superseded_by: null
 ---

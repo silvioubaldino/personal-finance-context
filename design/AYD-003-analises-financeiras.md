@@ -4,12 +4,12 @@ type: design
 title: Análises financeiras (visão ao longo do tempo)
 status: draft
 created: 2026-06-25
-updated: 2026-08-25
+updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-002@api, SPEC-002@mobile, SPEC-002@web]
-related: [AYD-005, AYD-006, GLO]
+related: [AYD-005, AYD-006, AYD-014, GLO]
 tags: [analytics, dashboard]
 superseded_by: null
 ---

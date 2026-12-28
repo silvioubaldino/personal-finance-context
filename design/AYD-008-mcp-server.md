@@ -9,7 +9,7 @@ owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile, SPEC-015@api]
-related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-009, AYD-011, AYD-013, ARCH, GLO]
+related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-009, AYD-011, AYD-013, AYD-014, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration, import]
 superseded_by: null
 ---
