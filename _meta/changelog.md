@@ -22,7 +22,6 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Unreleased:** unreleased work accrues under `## Unreleased` (always the top block), with
   no date/version. On the PRs, `## Unreleased` becomes `## [dd-MM-yyyy - vX.Y.Z]`
   (SemVer) and a new empty `## Unreleased` is opened above it.
-- Updated AYD-012: import confirm no longer holds the review screen; web and mobile announce the outcome with a global notice.
 - **One line per PR, ≤350 characters:** each PR adds a **single line**, at most 350
   characters, stating **what** changed — never the how or the why (implementation details,
   rationale, and docs-framework mechanics stay out); reference the PR (e.g. `[PR#02](url)`).
@@ -31,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Updated AYD-012: import confirm no longer holds the review screen; web and mobile announce the outcome with a global notice ([PR#29](https://github.com/silvioubaldino/personal-finance-context/pull/29)).
 - Added AYD-009 to AYD-013, import fixes: idempotent and atomic confirm for invoices and statements, batch writes, card limit and wallet balance no longer block imports, web and mobile handle an unanswered confirm safely, credits keep their direction [PR#27](https://github.com/silvioubaldino/personal-finance-context/pull/27)
 - Updated AYD-008: AI connections use the same plan as the app (Firebase `plan` claim, 1-minute cache) instead of the active subscription record [PR#26](https://github.com/silvioubaldino/personal-finance-context/pull/26)
 - Started AYD-008 phase 5: AI assistants import bank statements and card invoices the user attaches in the chat; the app's import rules apply (duplicates skipped, category from history, invoice and installment rules), with a line-by-line preview, all or nothing [PR#25](https://github.com/silvioubaldino/personal-finance-context/pull/25)
