@@ -25,6 +25,10 @@ Atende **RF-07**. Quando o app não recebe a resposta do confirm, ele **não sab
 interface tem que dizer isso, levar o usuário a conferir e só oferecer reenvio quando for seguro.
 Vale para fatura e extrato.
 
+Enquanto o envio está em andamento, o usuário **não fica preso na revisão**: pode navegar e é
+avisado quando terminar. A versão é leve, só nos clientes: a requisição continua síncrona e vive
+enquanto o app ou a aba estiverem abertos.
+
 ## Causa (conferida no código)
 
 | Cliente | Hoje |
@@ -43,8 +47,8 @@ cobre.
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| mobile | Classifica o desfecho, mostra o estado "sem resposta" e controla o reenvio | ainda sem SPEC |
-| web | Idem, e não repete recorrência já processada | ainda sem SPEC |
+| mobile | Envia sem prender a tela, avisa o desfecho, mostra o estado "sem resposta" e controla o reenvio | ainda sem SPEC |
+| web | Idem, avisa antes de fechar a aba e não repete recorrência já processada | ainda sem SPEC |
 | api | Nada além do AYD-009 | — |
 
 ## Decisões de design
@@ -57,6 +61,9 @@ cobre.
 | 4 | **O estado sobrevive a sair da tela.** A revisão guardada volta como "sem resposta", não como nova. | Senão, fechar e abrir burla o bloqueio. |
 | 5 | **O timeout do cliente fica em 60 s.** | O alvo do servidor é 10 s (AYD-010). Aumentar só prolongaria a espera. |
 | 6 | **Sem retry automático.** | Reenvio é ação do usuário, com texto claro. |
+| 7 | **O envio pertence ao app, não à tela de revisão.** Sair da revisão não cancela nem perde o desfecho. No web, inclui as chamadas de recorrência do extrato. | O usuário não precisa esperar no spinner. |
+| 8 | **Um aviso global anuncia o desfecho** (sucesso, falha ou desconhecido) em qualquer tela e leva ao lugar certo. A recarga dos dados acontece mesmo fora da revisão. | Quem saiu da tela precisa saber o que aconteceu. |
+| 9 | **App ou aba fechados durante o envio viram "sem resposta".** "Enviando" é gravado na revisão antes da requisição; no web, fechar ou recarregar a aba pede confirmação. | A requisição morre junto com o processo e ninguém recebe a resposta. |
 
 ## Contratos (fonte da verdade)
 
@@ -86,6 +93,17 @@ falhas com esses status recarregam os dados e pedem para conferir antes de reenv
 - Ação principal: "Ver fatura" ou "Ver lançamentos"
 - Ação secundária, só na fase 2: "Tentar de novo", com "Itens já salvos não serão duplicados"
 
+**Envio em andamento:** a revisão reaberta volta como "Enviando", com confirmar, edição e
+descarte bloqueados.
+
+**Aviso global**, com o app ou a aba abertos:
+
+| Desfecho | Aviso leva a |
+|---|---|
+| sucesso | fatura ou lançamentos |
+| falha | revisão, com o erro e liberada para corrigir |
+| desconhecido ou em andamento (`409`) | revisão no estado "sem resposta" |
+
 **Dados recarregados** no sucesso e no desconhecido: movimentações, faturas, cartões e carteiras.
 Hoje o mobile não recarrega cartões ao importar fatura, e o web não recarrega faturas e cartões
 quando só há itens novos.
@@ -103,6 +121,8 @@ paga" conta como concluído.
 stateDiagram-v2
   [*] --> Revisao
   Revisao --> Enviando: confirmar
+  Enviando --> Enviando: sair e voltar
+  Enviando --> SemResposta: app ou aba fechados
   Enviando --> Sucesso: 200
   Enviando --> Revisao: 4xx (falha)
   Enviando --> SemResposta: timeout, rede, 5xx, 409
@@ -125,6 +145,33 @@ Cenário: timeout no confirm de fatura
 Cenário: timeout no confirm de extrato
   Então o comportamento é o mesmo, levando aos lançamentos da carteira
 
+Cenário: navegar durante o envio
+  Dado um confirm em andamento
+  Quando saio da revisão para outra tela
+  Então o envio continua
+  E um aviso global informa o desfecho quando terminar
+  E no sucesso os dados são recarregados
+
+Cenário: reabrir a revisão durante o envio
+  Dado um confirm em andamento
+  Quando volto para a revisão
+  Então ela aparece como "Enviando", com confirmar, edição e descarte bloqueados
+
+Cenário: falha fora da revisão
+  Dado que saí da revisão durante o envio
+  Quando o confirm falha com 4xx
+  Então o aviso leva de volta à revisão, com os itens preservados
+
+Cenário: app ou aba fechados durante o envio
+  Dado um confirm em andamento
+  Quando o app é encerrado ou a aba é fechada, e eu volto depois
+  Então a revisão está no estado sem resposta
+
+Cenário: fechar a aba durante o envio (web)
+  Dado um confirm em andamento
+  Quando tento fechar ou recarregar a aba
+  Então o navegador pede confirmação
+
 Cenário: sair e voltar para a revisão
   Dado um import sem resposta
   Quando fecho e reabro a revisão
@@ -145,7 +192,7 @@ Cenário: erro definitivo (fase 2)
 
 | Fase | Entrega | Depende de |
 |---|---|---|
-| 1 | Desfecho desconhecido, conferência, reenvio bloqueado, estado persistido e recarga, em web e mobile | nada; pode sair já |
+| 1 | Envio que não prende a tela, aviso global, desfecho desconhecido, conferência, reenvio bloqueado, estado persistido e recarga, em web e mobile | nada; pode sair já |
 | 2 | "Tentar de novo", `409` e `already_imported` | AYD-009 fase 1 e AYD-010 em produção |
 
 ## Riscos e mitigações
@@ -164,4 +211,8 @@ Cenário: erro definitivo (fase 2)
 
 - [ ] **Q1:** o web poderia mandar a recorrência dentro do `/confirm` (`recurrence_id`, que a api já
       aceita e o mobile já usa), tudo numa transação só. Recomendado, em SPEC própria do web.
+- **Fora de escopo:** fila ou worker na api, push ou notificação do sistema, barra de progresso e
+  acompanhar o envio com o app ou a aba fechados.
+- [ ] **Q2:** bloquear um novo import enquanto outro está enviando? Recomendado: sim, para o mesmo
+      arquivo não ser enviado de novo antes do AYD-009.
 - Consultar o andamento do import por endpoint: desnecessário com o alvo do AYD-010.

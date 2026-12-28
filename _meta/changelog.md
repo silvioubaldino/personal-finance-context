@@ -22,6 +22,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Unreleased:** unreleased work accrues under `## Unreleased` (always the top block), with
   no date/version. On the PRs, `## Unreleased` becomes `## [dd-MM-yyyy - vX.Y.Z]`
   (SemVer) and a new empty `## Unreleased` is opened above it.
+- Updated AYD-012: import confirm no longer holds the review screen; web and mobile announce the outcome with a global notice.
 - **One line per PR, ≤350 characters:** each PR adds a **single line**, at most 350
   characters, stating **what** changed — never the how or the why (implementation details,
   rationale, and docs-framework mechanics stay out); reference the PR (e.g. `[PR#02](url)`).
