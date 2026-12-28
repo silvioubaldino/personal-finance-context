@@ -3,7 +3,7 @@ id: META-changelog
 type: meta
 title: Changelog do repo de contexto
 status: approved
-updated: 2026-12-26
+updated: 2026-12-28
 owner: Silvio Ubaldino
 ---
 
@@ -30,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Added AYD-009 to AYD-013, import fixes: idempotent and atomic confirm for invoices and statements, batch writes, card limit and wallet balance no longer block imports, web and mobile handle an unanswered confirm safely, credits keep their direction [PR#27](https://github.com/silvioubaldino/personal-finance-context/pull/27)
 - Updated AYD-008: AI connections use the same plan as the app (Firebase `plan` claim, 1-minute cache) instead of the active subscription record [PR#26](https://github.com/silvioubaldino/personal-finance-context/pull/26)
 - Started AYD-008 phase 5: AI assistants import bank statements and card invoices the user attaches in the chat; the app's import rules apply (duplicates skipped, category from history, invoice and installment rules), with a line-by-line preview, all or nothing [PR#25](https://github.com/silvioubaldino/personal-finance-context/pull/25)
 - Started AYD-008 phase 4: AI connections open to every user; "Connect your AI" guide on web settings, a public page and mobile; public connect info endpoint; explicit tool hints; no plan upsell in AI answers; directory listing kit; privacy policy covers AI connections [PR#24](https://github.com/silvioubaldino/personal-finance-context/pull/24)

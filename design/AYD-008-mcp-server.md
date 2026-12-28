@@ -4,12 +4,12 @@ type: design
 title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar, importar)
 status: draft
 created: 2026-12-13
-updated: 2026-12-26
+updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile, SPEC-015@api]
-related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, ARCH, GLO]
+related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-009, AYD-011, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration, import]
 superseded_by: null
 ---
@@ -432,7 +432,8 @@ prepare_invoice_import {
   parcela de competência futura ficam **fora** (com `warning`); itens entram pendentes na `Invoice`
   derivada do fechamento do cartão, atualizando o total da fatura e o limite; parcela `n/total`
   cria a série a partir de `n`. Fatura já paga → `invalid_input` ("importe no app"); cartão sem
-  carteira padrão e limite insuficiente → os erros já mapeados das outras escritas.
+  carteira padrão → o erro já mapeado das outras escritas. Limite insuficiente **não barra** o
+  import de fatura: sai um `warning` com o limite resultante (AYD-011).
   `invoice_total` diferente da soma dos itens (tolerância de R$ 0,01) vira `warning`.
 - **Parcelas já registradas** (`AYD-004`, decisão 8): match de confiança alta é vinculado como no
   app (atualiza só o valor da parcela daquela competência, com antes → depois em `changes`, e não
@@ -454,8 +455,8 @@ prepare_invoice_import {
   - `effects`: saldo da `Wallet` (extrato); total de cada `Invoice` e limite disponível do
     `CreditCard` (fatura).
   - `warnings`: os acima, um por linha afetada.
-- **`confirm_write`:** igual às outras escritas (refaz o import; contagens diferentes da prévia →
-  `conflict`). `entity_ids` = movimentações criadas ou atualizadas pelas linhas (parcelas futuras
+- **`confirm_write`:** igual às outras escritas (refaz o import; contagens diferentes da prévia, ou
+  outro import da mesma conta em andamento (AYD-009) → `conflict`). `entity_ids` = movimentações criadas ou atualizadas pelas linhas (parcelas futuras
   geradas pela série não entram); `app_url` = carteiras (extrato) ou cartões (fatura). Um import
   conta **uma** escrita na cota diária.
 - **Escopo e plano:** `finance:write`, como as outras escritas. O import não tem gate de plano no
