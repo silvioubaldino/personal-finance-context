@@ -8,7 +8,7 @@ updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: []
+children: [SPEC-017@api, SPEC-008@web, SPEC-009@mobile]
 related: [AYD-004, AYD-007, AYD-008, AYD-009, GLO]
 tags: [invoice, statement, credit-card, wallet, import, limit]
 superseded_by: null
@@ -56,6 +56,7 @@ pagamento vier antes dos créditos no arquivo.
 | 6 | **O MCP segue a mesma regra:** `prepare_invoice_import` avisa e o `confirm_write` aplica. `prepare_movements` continua barrando, como o lançamento manual. | O mesmo arquivo tem que dar o mesmo resultado pelo app e pela IA. |
 | 7 | **No import do extrato, pagamento de fatura não é recusado por saldo**, na quitação e no adiantamento. A `Wallet` pode ficar negativa, como já acontece com as outras linhas. | O extrato registra o que o banco já fez. |
 | 8 | **Pelo botão, pagar ou adiantar fatura continua exigindo saldo.** | Ali é uma ação nova do usuário. |
+| 9 | **Cartão com limite negativo continua editável.** O `PUT` do cartão aceita `credit_limit` negativo só quando é igual ao atual; outro valor negativo é recusado, e a criação segue exigindo valor não negativo. | O `PUT` manda o cartão inteiro: sem isso, nem o nome poderia ser trocado. |
 
 **Descartado:** perguntar "importar mesmo assim?" antes de gravar (a resposta seria sempre sim) e
 aumentar sozinho o limite cadastrado (é dado do usuário).
@@ -64,9 +65,9 @@ aumentar sozinho o limite cadastrado (é dado do usuário).
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| api | Remove a recusa por limite (fatura) e por saldo (pagamento de fatura no extrato), devolve o aviso, não barra crédito e ajusta o MCP | ainda sem SPEC |
-| web | Mostra o aviso no resultado do import e exibe limite negativo | ainda sem SPEC |
-| mobile | Idem web | ainda sem SPEC |
+| api | Remove a recusa por limite (fatura) e por saldo (pagamento de fatura no extrato), devolve o aviso, não barra crédito, aceita editar cartão com limite negativo e ajusta o MCP | SPEC-017@api |
+| web | Mostra o aviso no resultado do import, exibe limite negativo e deixa editar o cartão nesse estado | SPEC-008@web |
+| mobile | Idem web; deixa de descontar a fatura duas vezes no limite disponível | SPEC-009@mobile |
 
 ## Contratos (fonte da verdade)
 
@@ -93,6 +94,9 @@ aumentar sozinho o limite cadastrado (é dado do usuário).
 `POST /v2/statements/confirm`: payload e resposta inalterados. Só deixa de sair em `errors` a recusa
 por saldo insuficiente da linha com `invoice_payment`; as demais recusas do AYD-007 continuam. Sem
 aviso novo: o saldo negativo já aparece na carteira.
+
+`PUT /v2/creditcards/:id`: payload e resposta inalterados. `credit_limit` negativo só é aceito quando
+é igual ao valor atual do cartão (decisão 9).
 
 **MCP (AYD-008), `prepare_invoice_import`:** o estouro deixa de ser `invalid_input` e entra em
 `warnings` ("O limite disponível do cartão fica em −R$ 350,20 depois deste import"). O valor já
@@ -151,6 +155,11 @@ Cenário: pagamento pelo botão sem saldo
   Quando pago a fatura pelo botão com saldo insuficiente
   Então o pagamento é recusado, como hoje
 
+Cenário: editar cartão com limite negativo
+  Dado um cartão com limite disponível de −R$ 350,20
+  Quando troco só o nome do cartão
+  Então a edição é aceita e o limite não muda
+
 Cenário: import pela IA
   Quando a prévia de prepare_invoice_import estoura o limite
   Então ela é gerada com aviso e o confirm_write aplica
@@ -173,8 +182,8 @@ Cenário: import pela IA
 
 ## Fora de escopo / questões em aberto
 
-- [ ] **Q1:** a lista de cartões do mobile calcula `credit_limit + invoiceAmount`
-      (`CreditCardsScreen.tsx:720`), mas `credit_limit` já desconta os itens da fatura. Conferir se
-      a fatura está sendo descontada duas vezes.
+- [x] **Q1:** confirmado que a lista de cartões do mobile descontava a fatura duas vezes
+      (`credit_limit + invoiceAmount`, com `credit_limit` já líquido das faturas em aberto). O
+      mobile passa a mostrar `credit_limit`, como o web (SPEC-009@mobile).
 - Separar limite **total** de limite **disponível** no `CreditCard`: resolveria a edição manual
   ambígua, mas é mudança de modelo.
