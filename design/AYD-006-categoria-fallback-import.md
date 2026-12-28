@@ -4,12 +4,12 @@ type: design
 title: Categoria de fallback do import (entrada não categorizada)
 status: draft
 created: 2026-08-24
-updated: 2026-08-24
+updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: []
-related: [AYD-003, AYD-004, AYD-005, GLO]
+related: [AYD-003, AYD-004, AYD-005, AYD-013, GLO]
 tags: [import, category, analytics]
 superseded_by: null
 ---
@@ -68,6 +68,9 @@ da escrita**:
 |---|---|---|
 | `< 0` | `Sem categoria` (a atual, id inalterado) | `false` |
 | `> 0` | `Sem categoria (receita)` (**nova**, `user_id = default_category_id`) | `true` |
+
+> **Revisado pelo AYD-013 (Decisão 6):** esta tabela vale para o **extrato**. No import de fatura, o
+> fallback é sempre `Sem categoria` (despesa), porque crédito ali é estorno.
 
 Três consequências deliberadas:
 
