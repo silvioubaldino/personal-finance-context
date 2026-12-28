@@ -47,6 +47,9 @@ enquanto o confirm anterior ainda rodava.
 - **O `/statements/confirm` (extrato) tem o mesmo problema.** Lê os hashes uma vez, grava linha a
   linha e atualiza o `Balance` da `Wallet` com valor lido **fora** da transação + delta
   (`withBalance`). Duplica item e erra saldo.
+- No extrato, linha vinculada a recorrência é gravada **sem olhar o hash** (`Confirm`, caminho
+  `RecurrenceID`). Uma linha já importada como avulsa e reenviada com vínculo grava o mesmo hash em
+  dois lançamentos: duplica hoje e, com o índice único, derrubaria o import inteiro.
 - Duas compras parceladas **idênticas** no mesmo documento: o ordinal que diferencia linhas iguais
   só entra no hash da primeira parcela da série. As demais parcelas da segunda compra colidem com
   as da primeira e são puladas.
@@ -110,6 +113,8 @@ não dizem nada sobre o resultado.
 
 **Extrato, regras próprias:**
 
+- A checagem do hash vem **antes de todos os caminhos**, inclusive o de recorrência: linha já
+  importada é pulada e conta em `already_imported`.
 - Linha com `invoice_payment` (AYD-007) entra na mesma transação do import. Recusa por regra
   segue em `errors`, como hoje.
 - Limite mensal do plano `free`: entram as linhas até o teto e as demais saem em `errors`, como
@@ -188,6 +193,11 @@ Cenário: lançamento manual durante o import
 Cenário: extrato reenviado em paralelo
   Quando 2 confirms do mesmo extrato chegam ao mesmo tempo
   Então cada linha existe uma única vez e o saldo da carteira muda uma única vez
+
+Cenário: linha já importada reenviada com vínculo de recorrência
+  Dado uma linha do extrato já importada como lançamento avulso
+  Quando ela é reenviada com recurrence_id
+  Então ela é pulada e nenhum lançamento é criado ou alterado
 
 Cenário: duas compras parceladas idênticas no mesmo documento
   Então as duas séries são criadas completas

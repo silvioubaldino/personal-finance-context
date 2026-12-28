@@ -54,7 +54,7 @@ de 60 s).
 | # | Decisão | Por quê |
 |---|---|---|
 | 1 | **Três etapas: carregar, decidir, gravar.** Só a primeira e a última falam com o banco. | O número de idas deixa de depender do número de linhas. |
-| 2 | **Carregar uma vez, dentro do lock do AYD-009:** cartão ou carteira, hashes existentes, faturas do cartão no intervalo coberto pelos itens e suas parcelas, séries vinculadas e uso do plano (extrato). | Substitui as buscas por item e a passada do `rejectPaidInvoices`. |
+| 2 | **Carregar uma vez, dentro do lock do AYD-009:** cartão ou carteira, hashes existentes, faturas do cartão no intervalo coberto pelos itens e suas parcelas, séries vinculadas e, no extrato, ocorrências das recorrências vinculadas e uso do plano. | Substitui as buscas por item e a passada do `rejectPaidInvoices`. |
 | 3 | **Gravar em lote:** faturas que faltam, movimentos, valores das parcelas vinculadas, um delta por fatura e um delta no cartão ou na carteira. | Um insert por bloco em vez de um por linha. |
 | 4 | **As regras não mudam.** Itens fora da fatura, competência futura, vínculo de parcela, dedup, categoria de fallback e posicionamento de parcela dão o mesmo resultado de hoje. | É refatoração de I/O. As exceções são as dos AYD-009 e AYD-011. |
 | 5 | **O confirm continua síncrono.** | Com o alvo abaixo, fila e polling seriam complexidade sem ganho. |
@@ -68,7 +68,7 @@ Endpoints e payloads **inalterados** (delta de resposta no AYD-009). Este AYD fi
 
 | Métrica | Alvo |
 |---|---|
-| Idas ao banco por confirm de fatura | **≤ 20**, iguais para 10 ou 100 linhas (blocos de insert à parte: 1 a cada 500 movimentos) |
+| Idas ao banco por confirm de fatura ou de extrato, fora linhas de pagamento de fatura | **≤ 20**, iguais para 10 ou 100 linhas (blocos de insert à parte: 1 a cada 500 movimentos) |
 | Confirm de fatura com 100 linhas, p95 no servidor | **≤ 10 s** |
 | Confirm de extrato com 100 linhas, p95 no servidor | **≤ 10 s**, fora linhas de pagamento de fatura |
 
@@ -110,7 +110,7 @@ flowchart LR
 
 ```gherkin
 Cenário: número de consultas constante
-  Quando confirmo uma fatura de 10 linhas e outra de 100 linhas
+  Quando confirmo um import de 10 linhas e outro de 100 linhas, de fatura ou de extrato
   Então as duas usam no máximo 20 idas ao banco, fora os blocos de insert
 
 Cenário: fatura grande com parcelas

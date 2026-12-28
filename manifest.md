@@ -32,9 +32,9 @@ owner: Silvio Ubaldino
 | Design       | AYD-008  | MCP server — IAs externas leem, adicionam, editam e importam (com confirmação) | draft | REQ-001 | SPEC-011@api, SPEC-004@web (F1); SPEC-012@api, SPEC-005@web, SPEC-006@mobile (F2); SPEC-013@api, SPEC-006@web, SPEC-007@mobile (F3); SPEC-014@api, SPEC-007@web, SPEC-008@mobile (F4); SPEC-015@api (F5) |
 | Design       | AYD-009  | Confirm do import idempotente e atômico | draft | REQ-001 | — (nenhuma SPEC ainda) |
 | Design       | AYD-010  | Performance do confirm do import (gravação em lote) | draft | REQ-001 | — (nenhuma SPEC ainda) |
-| Design       | AYD-011  | Limite do cartão não barra o import de fatura emitida | draft | REQ-001 | — (nenhuma SPEC ainda) |
+| Design       | AYD-011  | Limite do cartão e saldo da carteira não barram o import | draft | REQ-001 | — (nenhuma SPEC ainda) |
 | Design       | AYD-012  | Confirm do import com resultado desconhecido (web e mobile) | draft | REQ-001 | — (nenhuma SPEC ainda) |
-| Design       | AYD-013  | Crédito e estorno no import de fatura | draft | REQ-001 | — (nenhuma SPEC ainda) |
+| Design       | AYD-013  | Crédito e estorno no import (sentido da linha) | draft | REQ-001 | — (nenhuma SPEC ainda) |
 | Roadmap      | ROAD-001 | Roadmap            | draft    | PROD-001 | — |
 | Decisão prod | PDR-001  | (exemplo)          | accepted | —        | — |
 | Decisão arq  | ADR-001  | (exemplo)          | accepted | —        | — |
@@ -89,11 +89,11 @@ PROD-001
    │          ├ AYD-009 (confirm do import idempotente e atômico) ─ (sem SPEC ainda)
    │          │  └ revisa a atomicidade do AYD-004; mesma entrega do AYD-010
    │          ├ AYD-010 (performance do confirm do import) ─ (sem SPEC ainda)
-   │          ├ AYD-011 (limite não barra import de fatura) ─ (sem SPEC ainda)
-   │          │  └ revisa o erro 403 do AYD-004 e do AYD-008
+   │          ├ AYD-011 (limite e saldo não barram o import) ─ (sem SPEC ainda)
+   │          │  └ revisa as recusas do AYD-004, AYD-007 e AYD-008
    │          ├ AYD-012 (confirm sem resposta, web e mobile) ─ (sem SPEC ainda)
    │          │  └ o reenvio depende de AYD-009 e AYD-010
-   │          └ AYD-013 (crédito/estorno no import de fatura) ─ (sem SPEC ainda)
+   │          └ AYD-013 (crédito/estorno no import) ─ (sem SPEC ainda)
    └─ ROAD-001
 (PDR / ADR / ARCH / GLO referenciados transversalmente por todos)
  ARCH = topologia vigente (C4 vivo); atualizado quando entra/sai serviço ou integração.

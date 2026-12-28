@@ -1,7 +1,7 @@
 ---
 id: AYD-013
 type: design
-title: Crédito e estorno no import de fatura (sentido da linha)
+title: Crédito e estorno no import (sentido da linha)
 status: draft
 created: 2026-12-28
 updated: 2026-12-28
@@ -10,20 +10,22 @@ affects: [api, web, mobile]
 parents: [REQ-001]
 children: []
 related: [AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008, AYD-009, GLO]
-tags: [invoice, import, ai, category]
+tags: [invoice, statement, import, ai, category]
 superseded_by: null
 ---
 
-# AYD-013: Crédito e estorno no import de fatura
+# AYD-013: Crédito e estorno no import
 
 > Origem: **U-132**. Complementa o AYD-004 (Decisão 5: compra negativa, estorno positivo).
 > **A causa ainda não está confirmada:** a fase 1 é diagnóstico e decide quais correções entram.
+> A regra do sentido vale para **fatura e extrato**; a conferência pelo total, só para fatura.
 > `AYD-005` aqui é o de planejamentos (orçado × realizado).
 
 ## Objetivo
 
 Atende **RF-07**. Uma linha de crédito na fatura (estorno, devolução) tem que entrar como crédito:
-`amount` positivo, abatendo o total da `Invoice` e devolvendo limite do `CreditCard`.
+`amount` positivo, abatendo o total da `Invoice` e devolvendo limite do `CreditCard`. No extrato, uma
+entrada tem que somar no `Balance` da `Wallet`.
 
 **Evidência:** numa fatura do Inter, uma linha impressa com `+ R$` foi gravada com
 `is_income = false`.
@@ -43,6 +45,9 @@ o sinal foi lido errado.
 O efeito também muda. Em H1 o total da fatura e o limite ficam errados em **duas vezes** o valor. Em
 H2 os dois estão certos, e a dúvida é só como a linha aparece e é agregada.
 
+O extrato tem a **mesma fragilidade**: o sinal também depende só do modelo e a categoria também é
+sugerida sem olhar o sentido. Não há caso relatado, mas o erro lá troca entrada por saída no saldo.
+
 ## Repos afetados e papéis
 
 | Repo | Papel nesta feature | SPEC gerada |
@@ -56,7 +61,8 @@ H2 os dois estão certos, e a dúvida é só como a linha aparece e é agregada.
 1. Ler o `amount` do registro real: negativo indica H1, positivo indica H2.
 2. Criar um **PDF sintético** no layout do Inter, com dados fictícios: coluna "Beneficiário" com
    `-`, uma compra e um crédito `+ R$`. A fatura real não entra em repositório.
-3. Rodar o `/extract` 10 vezes e registrar quantas trocam o sinal.
+3. Rodar o `/extract` 10 vezes e registrar quantas trocam o sinal. Repetir com um extrato sintético
+   com entradas e saídas.
 4. Anotar o resultado aqui e seguir a tabela:
 
 | Resultado | Segue com |
@@ -69,16 +75,16 @@ H2 os dois estão certos, e a dúvida é só como a linha aparece e é agregada.
 
 | # | Decisão | Por quê |
 |---|---|---|
-| 1 | **O modelo transcreve, a api decide.** O prompt passa a pedir também o valor **como impresso**, com sinal e marcador (`amount_text`). | Copiar texto é mais confiável que interpretar sinal, e a regra em código é testável. |
-| 2 | **`+` explícito junto ao valor é crédito, sempre.** Sem `+`, vale o `amount` do modelo. | É o critério da issue. O `-` **não** vira regra: há banco que usa `-` para crédito e o Inter tem um `-` que nem é do valor. |
-| 3 | **O total impresso denuncia sinal trocado.** Se a diferença entre a soma e o total declarado é o dobro do valor de **uma única** linha, a api avisa e aponta a linha. | Independe de banco e usa a conferência que já existe (AYD-004 e AYD-007). |
+| 1 | **O modelo transcreve, a api decide.** Os prompts de fatura, extrato e detecção passam a pedir também o valor **como impresso**, com sinal e marcador (`amount_text`). | Copiar texto é mais confiável que interpretar sinal, e a regra em código é testável. |
+| 2 | **`+` explícito junto ao valor é crédito, sempre**, em fatura e extrato. No extrato, `-` junto ao valor é débito. Nos demais casos, vale o `amount` do modelo. | É o critério da issue. Na fatura o `-` **não** vira regra: há banco que usa `-` para crédito e o Inter tem um `-` que nem é do valor. |
+| 3 | **Na fatura, o total impresso denuncia sinal trocado.** Se a diferença entre a soma e o total declarado é o dobro do valor de **uma única** linha, a api avisa e aponta a linha. | Independe de banco e usa a conferência que já existe (AYD-004 e AYD-007). |
 | 4 | **O aviso nunca corrige sozinho.** O usuário troca o sentido num toque, na revisão. | Coincidência de valor é possível. Mesmo princípio do AYD-004: marcar, não decidir em silêncio. |
 | 5 | **Linhas de pagamento não mudam.** O AYD-007 já as normaliza para positivo e as filtra. | Evita sobreposição de regra. |
 
 ## Contratos (fonte da verdade)
 
-`POST /v2/statements/extract`, fatura. `amount` continua sendo o campo que vale, já corrigido pela
-regra. Um aviso novo:
+`POST /v2/statements/extract`. `amount` continua sendo o campo que vale, já corrigido pela regra, em
+fatura e extrato. Um aviso novo, só na fatura:
 
 ```jsonc
 {
@@ -101,11 +107,12 @@ regra. Um aviso novo:
 
 **Confirm e classify:** contrato inalterado. O sentido trocado pelo usuário vai no próprio `amount`.
 
-**Clientes, na revisão da fatura:**
+**Clientes, na revisão:**
 
-- toda linha editável tem o seletor "Compra" ou "Crédito/estorno", que troca o sinal;
+- toda linha editável tem o seletor de sentido, que troca o sinal: "Compra" ou "Crédito/estorno" na
+  fatura, "Saída" ou "Entrada" no extrato. Linha vinculada a pagamento de fatura não tem o seletor;
 - trocar o sentido limpa a categoria sugerida automaticamente e mantém a escolhida pelo usuário;
-- a linha apontada fica destacada: "Esta linha pode ser um crédito. Confira na fatura."
+- na fatura, a linha apontada fica destacada: "Esta linha pode ser um crédito. Confira na fatura."
 
 **MCP (AYD-008):** inalterado. Quem lê o arquivo é a IA do usuário, que já manda `is_income` por
 linha.
@@ -143,6 +150,10 @@ Cenário: linha com + no layout do Inter
   Então a linha sai do extract com amount 35.90
   E, confirmada, abate a fatura e devolve limite
 
+Cenário: extrato com sinal explícito
+  Dado linhas de extrato com "+ R$ 50,00" e "- R$ 20,00" e o modelo trocando os sinais
+  Então elas saem do extract com amount 50.00 e -20.00
+
 Cenário: "-" que não é do valor
   Dado uma compra com "-" na coluna ao lado e valor "R$ 80,00"
   Então ela continua como despesa
@@ -162,7 +173,7 @@ Cenário: usuário troca o sentido
 | Fase | Repo | Entrega |
 |---|---|---|
 | 1 | api | Diagnóstico e registro da causa |
-| 2 | api | `amount_text`, regra do `+` e testes |
+| 2 | api | `amount_text`, regra do sinal em fatura e extrato, e testes |
 | 3 | api, web, mobile | `possible_sign_error` e seletor de sentido na revisão |
 
 ## Riscos e mitigações
@@ -188,4 +199,6 @@ Cenário: usuário troca o sentido
       abate o gasto, inclusive no fallback, com a interface mostrando o sentido pelo sinal. Muda o
       AYD-006 e o AYD-008, então espera decisão. Já estava aberta no AYD-004 ("Estorno positivo é
       classificado como receita").
-- [ ] **Q2:** aplicar `amount_text` ao extrato bancário, se o diagnóstico mostrar ganho.
+- [ ] **Q2 (produto): sugestão de categoria no extrato que contraria o sentido da linha.** O MCP já
+      descarta a sugestão do histórico nesse caso (AYD-008); o app não. **Recomendação:** o app fazer
+      igual, caindo no fallback por sinal do AYD-006.

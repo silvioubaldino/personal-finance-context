@@ -1,7 +1,7 @@
 ---
 id: AYD-011
 type: design
-title: Limite do cartão não barra o import de fatura emitida
+title: Limite do cartão e saldo da carteira não barram o import
 status: draft
 created: 2026-12-28
 updated: 2026-12-28
@@ -10,20 +10,22 @@ affects: [api, web, mobile]
 parents: [REQ-001]
 children: []
 related: [AYD-004, AYD-007, AYD-008, AYD-009, GLO]
-tags: [invoice, credit-card, import, limit]
+tags: [invoice, statement, credit-card, wallet, import, limit]
 superseded_by: null
 ---
 
-# AYD-011: Limite do cartão não barra o import de fatura emitida
+# AYD-011: Limite do cartão e saldo da carteira não barram o import
 
 > Origem: **U-130**. Altera o AYD-004 (erro `403` por estouro de limite no `confirm-invoice`) e o
-> AYD-008 (mesma recusa no `prepare_invoice_import`).
+> AYD-008 (mesma recusa no `prepare_invoice_import`). Inclui o equivalente no **extrato**: pagamento
+> de fatura recusado por falta de saldo (AYD-007).
 
 ## Objetivo
 
 Atende **RF-06** e **RF-07**. A `Invoice` emitida é fato consumado: o banco já aprovou as compras e
 pode ele mesmo mostrar limite disponível negativo. O app registra a fatura e **avisa** sobre o
-limite, em vez de recusar.
+limite, em vez de recusar. O mesmo vale para o pagamento de fatura que já saiu da conta e aparece
+no extrato.
 
 ## Causa
 
@@ -33,6 +35,11 @@ vínculo de parcela (`:927`), série parcelada (`:1183`) e item avulso (`:1215`)
 usuário editar o limite na mão.
 
 A série agrava o caso: o app soma **todas** as parcelas restantes contra o limite.
+
+**No extrato**, as linhas comuns não checam saldo, mas a linha vinculada a uma fatura chama o mesmo
+pagamento do botão (`Invoice.PayInvoice`), que recusa com "insufficient wallet balance". A linha não
+entra, embora o banco já tenha debitado. Pode acontecer até com saldo final suficiente, se o
+pagamento vier antes dos créditos no arquivo.
 
 ## Decisão de produto
 
@@ -47,6 +54,8 @@ A série agrava o caso: o app soma **todas** as parcelas restantes contra o limi
 | 4 | **O lançamento manual continua barrando compra acima do limite.** | Ali o usuário registra uma compra nova e a recusa ainda ajuda. |
 | 5 | **Crédito nunca é barrado por limite**, em nenhum caminho. A regra só olha valores negativos. | Com o limite em −500, um estorno de +100 deixa −400 e a regra atual recusaria o que melhora o limite. |
 | 6 | **O MCP segue a mesma regra:** `prepare_invoice_import` avisa e o `confirm_write` aplica. `prepare_movements` continua barrando, como o lançamento manual. | O mesmo arquivo tem que dar o mesmo resultado pelo app e pela IA. |
+| 7 | **No import do extrato, pagamento de fatura não é recusado por saldo**, na quitação e no adiantamento. A `Wallet` pode ficar negativa, como já acontece com as outras linhas. | O extrato registra o que o banco já fez. |
+| 8 | **Pelo botão, pagar ou adiantar fatura continua exigindo saldo.** | Ali é uma ação nova do usuário. |
 
 **Descartado:** perguntar "importar mesmo assim?" antes de gravar (a resposta seria sempre sim) e
 aumentar sozinho o limite cadastrado (é dado do usuário).
@@ -55,7 +64,7 @@ aumentar sozinho o limite cadastrado (é dado do usuário).
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| api | Remove a recusa no import, devolve o aviso, não barra crédito e ajusta o MCP | ainda sem SPEC |
+| api | Remove a recusa por limite (fatura) e por saldo (pagamento de fatura no extrato), devolve o aviso, não barra crédito e ajusta o MCP | ainda sem SPEC |
 | web | Mostra o aviso no resultado do import e exibe limite negativo | ainda sem SPEC |
 | mobile | Idem web | ainda sem SPEC |
 
@@ -81,6 +90,10 @@ aumentar sozinho o limite cadastrado (é dado do usuário).
 - **Sai** o `403` por `ErrInsufficientCreditLimit` neste endpoint. Os demais erros não mudam.
 - Compatível: cliente antigo ignora `warnings`.
 
+`POST /v2/statements/confirm`: payload e resposta inalterados. Só deixa de sair em `errors` a recusa
+por saldo insuficiente da linha com `invoice_payment`; as demais recusas do AYD-007 continuam. Sem
+aviso novo: o saldo negativo já aparece na carteira.
+
 **MCP (AYD-008), `prepare_invoice_import`:** o estouro deixa de ser `invalid_input` e entra em
 `warnings` ("O limite disponível do cartão fica em −R$ 350,20 depois deste import"). O valor já
 aparece em `effects`.
@@ -91,7 +104,7 @@ limite disponível deste cartão ficou negativo (−R$ 350,20). Confira o limite
 ## Modelo de domínio afetado
 
 `CreditCard.credit_limit`, que guarda o limite **disponível**, passa a aceitar valor negativo vindo
-do import. Nenhum campo novo.
+do import. `Wallet.balance` já aceita valor negativo pelo extrato. Nenhum campo novo.
 
 ## Fluxo cross-repo
 
@@ -129,6 +142,15 @@ Cenário: estorno com limite negativo
   Quando registro um crédito que não chega a zerar o limite
   Então ele é aceito
 
+Cenário: pagamento de fatura no extrato sem saldo
+  Dado uma carteira com R$ 100,00 e uma fatura aberta de R$ 300,00
+  Quando importo o extrato com o pagamento de R$ 300,00 vinculado à fatura
+  Então a fatura é quitada e a carteira fica em −R$ 200,00
+
+Cenário: pagamento pelo botão sem saldo
+  Quando pago a fatura pelo botão com saldo insuficiente
+  Então o pagamento é recusado, como hoje
+
 Cenário: import pela IA
   Quando a prévia de prepare_invoice_import estoura o limite
   Então ela é gerada com aviso e o confirm_write aplica
@@ -146,6 +168,7 @@ Cenário: import pela IA
 
 - **AYD-004:** sai o `403` de limite do `confirm-invoice`; o risco "Estouro de limite" aponta para
   cá.
+- **AYD-007:** a linha do extrato segue a regra do `pay`, menos a exigência de saldo.
 - **AYD-008:** limite insuficiente vira aviso no import de fatura.
 
 ## Fora de escopo / questões em aberto
