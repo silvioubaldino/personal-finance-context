@@ -4,12 +4,12 @@ type: design
 title: Import de fatura de cartão de crédito (Invoice Import)
 status: draft
 created: 2026-06-25
-updated: 2026-11-26
+updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-001@api, SPEC-001@web, SPEC-001@mobile]
-related: [AYD-002, AYD-007, GLO]
+related: [AYD-002, AYD-007, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013, GLO]
 tags: [invoice, statement, import, ai]
 superseded_by: null
 ---
@@ -259,6 +259,7 @@ na resposta `200`.
 | `future_installment_excluded` *(novo)* | ≥ 1 item marcado como parcela de competência futura | — (os itens vêm marcados em `movements[]`) |
 | `installment_match_found` *(novo)* | ≥ 1 item corresponde a uma série de parcelas já registrada | — (o vínculo/sugestão vem no próprio item) |
 | `total_amount_mismatch` *(novo)* | soma dos itens não-marcados (+ adiantamentos, AYD-007) ≠ `invoice_meta.total_amount` | `expected` (total do documento), `detected` (soma calculada) |
+| `possible_sign_error` *(AYD-013)* | uma única linha explica a divergência do total se tiver o sentido trocado | `movement_index`, `expected`, `detected` |
 | `advance_payment_detected` *(AYD-007)* | ≥ 1 item marcado como adiantamento desta fatura | — (os itens vêm marcados em `movements[]`) |
 
 ### Itens que não pertencem à fatura *(novo)*
@@ -423,6 +424,10 @@ cai no caminho normal de criação.
 
 ### Atomicidade da persistência *(novo)*
 
+> **Revisado por AYD-009 (dez/2026).** A unidade passa a ser o **request inteiro**, numa
+> transação só e com um import por vez em cada cartão. O texto abaixo descreve o desenho
+> anterior (transação por item), que duplica itens em requests paralelos.
+
 Gravar um item de fatura são três escritas: o `Movement`, o total da `Invoice`
 (`invoice.Amount`) e o limite do cartão (`UpdateLimitDelta`). Até ago/2026 as três rodavam
 soltas — cada uma abrindo a própria transação — e as duas últimas ainda **descartavam o erro**
@@ -483,6 +488,9 @@ confidence, source}] }`, `source` ∈ `"history" | "ai"`. Igual para itens de ex
 **Response** (mesmo shape do confirm de statement): `{ "created": 18, "skipped": 2, "errors":
 ["..."] }`.
 
+> **AYD-009 e AYD-011 (dez/2026):** a resposta ganha `already_imported` e `warnings`; o endpoint
+> ganha `409 import_in_progress` e deixa de recusar por limite do cartão.
+
 > **AYD-007:** contrato inalterado; a guarda que pula itens marcados passa a cobrir também
 > `advance_payment`.
 
@@ -501,8 +509,8 @@ inválido (grupo inexistente, de outro usuário ou de outro cartão) é rejeitad
 caminho normal de criação.
 
 **Erros adicionais:** `credit_card_id` ausente/inexistente (400/404); cartão sem carteira
-default e item sem wallet (400, `ErrCreditCardNoDefaultWallet`); estouro de limite do cartão (403,
-`ErrInsufficientCreditLimit`); fatura alvo já paga (422).
+default e item sem wallet (400, `ErrCreditCardNoDefaultWallet`); ~~estouro de limite do cartão (403,
+`ErrInsufficientCreditLimit`)~~ (vira aviso, AYD-011); fatura alvo já paga (422).
 
 **Contrato de erro global** (inalterado): `{ "error": { "code": 422, "message": "...", "type":
 "opcional" } }`. Clientes ramificam por `error.type` quando presente.
@@ -761,7 +769,7 @@ página `app/credit-cards/page.tsx` — hoje sem nenhuma ação de import.
 | Match de parcela vincula à compra errada (falso-positivo) | Assinatura apertada (cartão + `total_installments` + valor com tolerância + raiz da descrição); só confiança alta vem pré-vinculada, média vira sugestão; a UI mostra a qual compra está vinculando e permite desvincular antes do confirm |
 | Match perdido duplica a série inteira (infla fatura e consome limite) | Regra de competência futura resolve o caso mais comum sem matching; checksum de total (`total_amount_mismatch`) pega o resíduo; `skipped` contabiliza a série inteira |
 | Importar em fatura já paga/fechada | `ConfirmInvoice` valida status da invoice (`ErrInvoiceCannotModify`/`ErrInvoiceAlreadyPaid`) |
-| Estouro de limite ao importar fatura grande | Reusa a regra de `domain.CreditCard.HasSufficientLimit`, a mesma do lançamento manual (`Movement.validateCreditLimit`); `ErrInsufficientCreditLimit` (403). **Não** é `ErrCreditCardLimitReached` — esse identificador já existe no código com outro significado (teto de cartões do **plano**), e reusá-lo mostraria mensagem de quota num estouro de limite do cartão (corrigido em set/2026) |
+| Estouro de limite ao importar fatura grande | **Revisado por AYD-011: não barra mais, só avisa.** Desenho anterior: reusa a regra de `domain.CreditCard.HasSufficientLimit`, a mesma do lançamento manual (`Movement.validateCreditLimit`); `ErrInsufficientCreditLimit` (403). **Não** é `ErrCreditCardLimitReached` — esse identificador já existe no código com outro significado (teto de cartões do **plano**), e reusá-lo mostraria mensagem de quota num estouro de limite do cartão (corrigido em set/2026) |
 | Custo de LLM sobe com dois prompts | Modo auto faz detecção+extração num único call; tokens medidos por feature (`invoice_extract`) |
 | Frontends antigos quebrarem | Tudo aditivo; ausência de `source_type` = comportamento atual (statement) |
 | Tipos `ExtractedMovement` já divergentes entre web/mobile (ver §"Implementação por repo") | Alinhar os três ao contrato desta seção na SPEC@web/SPEC@mobile, antes de empilhar campos novos |
@@ -837,7 +845,7 @@ página `app/credit-cards/page.tsx` — hoje sem nenhuma ação de import.
 > Mapeados lendo o código das Fases 1–5, **não cobertos por nenhuma decisão deste AYD**.
 > Registrados aqui para não se perderem; cada um precisa virar decisão antes de virar código.
 
-- [ ] **Estorno positivo é classificado como receita.** `resolveCategoryID`@api escolhe a
+- [ ] **Estorno positivo é classificado como receita** (recomendação no AYD-013, Q1). `resolveCategoryID`@api escolhe a
       categoria pelo sinal (`amount > 0` ⇒ *Uncategorized Income*). Um estorno de cartão é
       **redução de despesa**, não entrada — classificá-lo como receita distorce os agregados
       do AYD-003. A Decisão 5 fixou o **sinal** dos estornos, mas não a **categorização**.
@@ -852,11 +860,13 @@ página `app/credit-cards/page.tsx` — hoje sem nenhuma ação de import.
       override como conveniência, sem definir se ele vale para o request inteiro ou só como
       fallback quando a data não resolve. A regra de competência futura (Fase 6) mitiga o caso
       para frente, não para trás.
-- [ ] **Fatura já paga derruba o import no meio.** `ConfirmInvoice` retorna
+- [x] **Fatura já paga derruba o import no meio** — decidido no AYD-009: fatura alvo paga recusa
+      o request inteiro, sem gravar nada. Registro original: `ConfirmInvoice` retorna
       `ErrInvoiceAlreadyPaid` ao encontrar a primeira fatura paga — com N itens já
       persistidos e sem rollback. Contradiz a §"Atomicidade da persistência", que declara o
       sucesso parcial por item como comportamento desejado. Decidir qual regra vence.
-- [ ] **Reimport de correção não especificado.** Reenviar a mesma fatura depois de o OCR ter
+- [x] **Reimport de correção não especificado** — a garantia de reenvio está no AYD-009.
+      Registro original: Reenviar a mesma fatura depois de o OCR ter
       perdido linhas: o dedup por hash pula as já importadas e cria só as que faltavam.
       Funciona na prática, mas não está no contrato nem coberto por teste.
 - [ ] **Interação entre fatura importada e o pagamento dela (AYD-003).** Quando o usuário
