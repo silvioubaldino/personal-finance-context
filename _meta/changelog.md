@@ -30,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Updated AYD-012: the import confirm no longer holds the review screen, web and mobile announce the outcome with a global notice, and a new import waits for the one being sent [PR#31](https://github.com/silvioubaldino/personal-finance-context/pull/31)
 - Updated AYD-011: cards with a negative limit stay editable and the mobile card list stops discounting the invoice twice [PR#30](https://github.com/silvioubaldino/personal-finance-context/pull/30)
 - Added AYD-009 to AYD-013, import fixes: idempotent and atomic confirm for invoices and statements, batch writes, card limit and wallet balance no longer block imports, web and mobile handle an unanswered confirm safely, credits keep their direction [PR#27](https://github.com/silvioubaldino/personal-finance-context/pull/27)
 - Updated AYD-008: AI connections use the same plan as the app (Firebase `plan` claim, 1-minute cache) instead of the active subscription record [PR#26](https://github.com/silvioubaldino/personal-finance-context/pull/26)
