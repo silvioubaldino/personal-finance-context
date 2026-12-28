@@ -30,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Added AYD-014: money becomes integer cents in the database, API, web and mobile; every money field gains a `_cents` pair, current fields stay for installed apps, and AI assistants keep amounts in reais [PR#34](https://github.com/silvioubaldino/personal-finance-context/pull/34)
 - Updated AYD-013: invoice refunds stay in expense categories (app and AI assistant), statement suggestions that contradict the line direction are dropped, `classify` accepts an optional `source_type`, and the sign diagnosis is recorded [PR#32](https://github.com/silvioubaldino/personal-finance-context/pull/32)
 - Updated AYD-012: the import confirm no longer holds the review screen, web and mobile announce the outcome with a global notice, and a new import waits for the one being sent [PR#31](https://github.com/silvioubaldino/personal-finance-context/pull/31)
 - Updated AYD-011: cards with a negative limit stay editable and the mobile card list stops discounting the invoice twice [PR#30](https://github.com/silvioubaldino/personal-finance-context/pull/30)
