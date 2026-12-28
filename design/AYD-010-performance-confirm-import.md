@@ -8,7 +8,7 @@ updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api]
 parents: [REQ-001]
-children: []
+children: [SPEC-016@api]
 related: [AYD-002, AYD-004, AYD-008, AYD-009, AYD-012, ARCH, GLO]
 tags: [invoice, statement, import, performance]
 superseded_by: null
@@ -44,7 +44,7 @@ contagem do limite do plano.
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| api | Carrega o contexto uma vez, decide em memória e grava em lote; mede o confirm; verifica a região do banco | ainda sem SPEC |
+| api | Carrega o contexto uma vez, decide em memória e grava em lote; mede o confirm; verifica a região do banco | SPEC-016@api |
 
 Sem mudança para web e mobile. O MCP usa o mesmo caminho e ganha junto (o serviço dele tem timeout
 de 60 s).

@@ -8,7 +8,7 @@ updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api]
 parents: [REQ-001]
-children: []
+children: [SPEC-016@api]
 related: [AYD-004, AYD-006, AYD-007, AYD-008, AYD-010, AYD-011, AYD-012, AYD-013, GLO]
 tags: [invoice, statement, import, idempotency, concurrency]
 superseded_by: null
@@ -58,7 +58,7 @@ enquanto o confirm anterior ainda rodava.
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| api | Confirm em transação única, serializado por conta; total e saldo por delta no banco; índice único; limpeza das duplicatas. Vale também para o import do MCP (AYD-008, F5) | ainda sem SPEC |
+| api | Confirm em transação única, serializado por conta; total e saldo por delta no banco; índice único; limpeza das duplicatas. Vale também para o import do MCP (AYD-008, F5) | SPEC-016@api |
 
 Web e mobile não mudam neste AYD; o tratamento do novo erro `409` está no AYD-012.
 
