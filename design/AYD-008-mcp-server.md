@@ -9,7 +9,7 @@ owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile, SPEC-015@api]
-related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-009, AYD-011, ARCH, GLO]
+related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-009, AYD-011, AYD-013, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration, import]
 superseded_by: null
 ---
@@ -405,15 +405,18 @@ prepare_invoice_import {
 
 - **Validação antes de tudo** (`invalid_input` com o índice da linha, nada roda): campos acima,
   `description` limpa como nas outras escritas (≤ 200), `category_id` do usuário e coerente com
-  `is_income` (`Category.is_income` diferente → erro), `subcategory_id` da categoria, `wallet_id` /
+  `is_income` (`Category.is_income` diferente → erro; na fatura, toda linha exige categoria de
+  despesa, também com `is_income: true`, ver `AYD-013`), `subcategory_id` da categoria, `wallet_id` /
   `credit_card_id` do usuário, datas entre a mais antiga e a mais nova ≤ 24 meses. No extrato,
   data futura é erro.
 - **Sentido:** `is_income` vira o sinal do valor do import do app (`+` crédito, `−` débito).
 - **Categoria** (o import do app sem o passo do Gemini):
   1. `category_id` da linha, se veio;
   2. senão, o histórico do usuário (a mesma busca por descrição normalizada do
-     `/v2/statements/classify`), descartado se o sentido da categoria não bate com a linha;
-  3. senão, a categoria de fallback do `AYD-006` ("Sem categoria" de saída ou de entrada).
+     `/v2/statements/classify`), descartado se o sentido da categoria não bate com a linha (na fatura, se
+     não for de despesa);
+  3. senão, a categoria de fallback do `AYD-006` ("Sem categoria" de saída ou de entrada; na fatura,
+     sempre a de saída).
   A categoria resolvida de cada linha vai para os `args` da prévia, para o `confirm_write` gravar
   exatamente o que foi mostrado.
 - **Deduplicação:** o mesmo hash de idempotência do app (usuário + carteira ou cartão + data +

@@ -450,7 +450,9 @@ não derruba a importação inteira.
 > Consequência para a Fase 6: a atualização de valor do vínculo entra na mesma transação do
 > ajuste de delta na fatura e no limite, sem herdar a fragilidade antiga.
 
-### `POST /v2/statements/classify` — inalterado
+### `POST /v2/statements/classify`
+
+> **Revisado pelo AYD-013:** aceita `source_type` opcional, que filtra as categorias sugeridas.
 
 `{ "movements": [...] }` → `{ "suggestions": [{description, category_id, subcategory_id,
 confidence, source}] }`, `source` ∈ `"history" | "ai"`. Igual para itens de extrato e fatura.
@@ -845,7 +847,8 @@ página `app/credit-cards/page.tsx` — hoje sem nenhuma ação de import.
 > Mapeados lendo o código das Fases 1–5, **não cobertos por nenhuma decisão deste AYD**.
 > Registrados aqui para não se perderem; cada um precisa virar decisão antes de virar código.
 
-- [ ] **Estorno positivo é classificado como receita** (recomendação no AYD-013, Q1). `resolveCategoryID`@api escolhe a
+- [x] **Estorno positivo é classificado como receita** — decidido no AYD-013 (Decisão 6): fica em
+      categoria de despesa. Registro original: `resolveCategoryID`@api escolhe a
       categoria pelo sinal (`amount > 0` ⇒ *Uncategorized Income*). Um estorno de cartão é
       **redução de despesa**, não entrada — classificá-lo como receita distorce os agregados
       do AYD-003. A Decisão 5 fixou o **sinal** dos estornos, mas não a **categorização**.
