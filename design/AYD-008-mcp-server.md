@@ -348,11 +348,11 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
     (como "editar só esta" no app). Em `Movement` de cartão:
     - a edição **preserva o sentido**: compra segue débito e estorno segue crédito, também ao trocar
       a categoria. `amount` muda só o valor; fatura e limite mudam pela diferença;
-    - **(proposta, Q17)** trocar para `Category` de receita → `invalid_input`, em compra e em
+    - trocar para `Category` de receita → `invalid_input`, em compra e em
       estorno, como no `prepare_invoice_import`. Quem já está em categoria de receita continua
       editável;
     - `wallet_id` e `is_paid` → `invalid_input` (já era assim). A tool não tem `credit_card_id`,
-      então não move `Movement` entre cartão e carteira **(Q18)**.
+      então não move `Movement` entre cartão e carteira.
   - `prepare_internal_transfer { from_wallet_id, to_wallet_id, amount, date, description?,
     is_paid? }`.
   - `prepare_estimate { month: "YYYY-MM", category_id, subcategory_id?, amount }` — cria ou
@@ -649,8 +649,8 @@ até 24 h.
   dois.
 - **Q16 (F5), decidida em 16/12:** sem vínculo com recorrência no extrato; o aviso de possível
   duplicata pega a ocorrência já lançada.
-- **Q17 (U-135), a decidir:** `Movement` de cartão movido para `Category` de receita. Proposta:
+- **Q17 (U-135), decidida em 29/12:** `Movement` de cartão movido para `Category` de receita:
   recusar com `invalid_input`, em compra e em estorno. Preservar o débito deixaria uma compra em
   categoria de receita, e o `AYD-013` (Decisão 6) põe o estorno em categoria de despesa.
-- **Q18 (U-135), a decidir:** troca entre cartão e carteira. A tool já não permite. Proposta: manter
+- **Q18 (U-135), decidida em 29/12:** troca entre cartão e carteira. A tool já não permite e continua
   assim; quem errou o meio de pagamento corrige no app.
