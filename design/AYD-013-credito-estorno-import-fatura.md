@@ -8,7 +8,7 @@ updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-018@api, SPEC-011@web, SPEC-012@mobile]
+children: [SPEC-018@api, SPEC-011@web, SPEC-012@mobile, SPEC-019@api, SPEC-012@web, SPEC-013@mobile]
 related: [AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008, AYD-009, GLO]
 tags: [invoice, statement, import, ai, category]
 superseded_by: null
@@ -53,9 +53,9 @@ sugerida sem olhar o sentido. Não há caso relatado, mas o erro lá troca entra
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| api | Diagnóstico; sentido decidido por regra a partir do texto impresso; aviso de possível sinal trocado; categoria coerente com o sentido no import do app e do MCP | SPEC-018@api (fases 1 a 3); fase 4 ainda sem SPEC |
-| web | Mostra o aviso e deixa trocar o sentido da linha na revisão; envia `source_type` no classify e filtra as categorias pelo tipo de import | SPEC-011@web (fase 3); fase 5 ainda sem SPEC |
-| mobile | Idem web | SPEC-012@mobile (fase 3); fase 5 ainda sem SPEC |
+| api | Diagnóstico; sentido decidido por regra a partir do texto impresso; aviso de possível sinal trocado; categoria coerente com o sentido no import do app e do MCP | SPEC-018@api (fases 1 a 3), SPEC-019@api (fase 4) |
+| web | Mostra o aviso e deixa trocar o sentido da linha na revisão; envia `source_type` no classify e filtra as categorias pelo tipo de import | SPEC-011@web (fase 3), SPEC-012@web (fase 5) |
+| mobile | Idem web | SPEC-012@mobile (fase 3), SPEC-013@mobile (fase 5) |
 
 ## Fase 1: diagnóstico
 
