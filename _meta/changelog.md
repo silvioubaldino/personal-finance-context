@@ -30,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Updated AYD-008: OAuth authorization responses identify the issuer (`iss`, RFC 9207), so ChatGPT can use its stable callback [PR#36](https://github.com/silvioubaldino/personal-finance-context/pull/36)
 - Updated AYD-008: on credit card movements the AI assistant takes the direction from the `amount` sign, so refunds read as income and keep their direction when edited [PR#35](https://github.com/silvioubaldino/personal-finance-context/pull/35)
 - Added AYD-014: money becomes integer cents in the database, API, web and mobile; every money field gains a `_cents` pair, current fields stay for installed apps, and AI assistants keep amounts in reais [PR#34](https://github.com/silvioubaldino/personal-finance-context/pull/34)
 - Updated AYD-013: invoice refunds stay in expense categories (app and AI assistant), statement suggestions that contradict the line direction are dropped, `classify` accepts an optional `source_type`, and the sign diagnosis is recorded [PR#32](https://github.com/silvioubaldino/personal-finance-context/pull/32)
