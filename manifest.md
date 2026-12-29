@@ -14,13 +14,13 @@ owner: Silvio Ubaldino
 ## Estado do produto
 - **Produto:** Personal Finance
 - **Repos:** context (este) · api (`personal-finance`) · web (`personal-finance-frontend-v2`) · mobile (`personal-finance-mobile`)
-- **Fase atual:** Execução — produto em produção (com cobrança via Stripe/RevenueCat); documentação compartilhada em backfill (PROD/REQ/GLO preenchidos; AYDs reais registrados — AYD-002 monitoramento (sem SPEC), AYD-003 análises financeiras (com SPEC nos três repos), AYD-004 import de fatura de cartão (SPEC-001 nos três repos, em implementação), AYD-005 transferência interna (parcialmente implementada, com SPEC no mobile), AYD-005 planejamentos orçado×realizado, AYD-006 categoria de fallback do import, AYD-007 adiantamento de fatura (SPEC-010@api, SPEC-003@web, SPEC-005@mobile), AYD-008 servidor MCP (F1 implementada: SPEC-011@api, SPEC-004@web; F2 em implementação: SPEC-012@api, SPEC-005@web, SPEC-006@mobile; F3: SPEC-013@api, SPEC-006@web, SPEC-007@mobile; F4: SPEC-014@api, SPEC-007@web, SPEC-008@mobile; F5: SPEC-015@api; sentido no cartão: SPEC-021@api), AYD-009 e AYD-010 confirm do import idempotente, atômico e em lote (fase 1 em implementação: SPEC-016@api), AYD-011 limite do cartão e saldo não barram o import (em implementação: SPEC-017@api, SPEC-008@web, SPEC-009@mobile), AYD-012 confirm do import sem resposta e envio que não prende a tela (em implementação: SPEC-010@web, SPEC-011@mobile), AYD-013 crédito/estorno no import (em implementação: SPEC-018@api, SPEC-011@web, SPEC-012@mobile, SPEC-019@api, SPEC-012@web, SPEC-013@mobile); ROAD e ADRs ainda pendentes)
+- **Fase atual:** Execução — produto em produção (com cobrança via Stripe/RevenueCat); documentação compartilhada em backfill (PROD/REQ/GLO preenchidos; AYDs reais registrados — AYD-002 monitoramento (sem SPEC), AYD-003 análises financeiras (com SPEC nos três repos), AYD-004 import de fatura de cartão (SPEC-001 nos três repos, em implementação), AYD-005 transferência interna (parcialmente implementada, com SPEC no mobile), AYD-005 planejamentos orçado×realizado, AYD-006 categoria de fallback do import, AYD-007 adiantamento de fatura (SPEC-010@api, SPEC-003@web, SPEC-005@mobile), AYD-008 servidor MCP (F1 implementada: SPEC-011@api, SPEC-004@web; F2 em implementação: SPEC-012@api, SPEC-005@web, SPEC-006@mobile; F3: SPEC-013@api, SPEC-006@web, SPEC-007@mobile; F4: SPEC-014@api, SPEC-007@web, SPEC-008@mobile; F5: SPEC-015@api; sentido no cartão: SPEC-021@api), AYD-009 e AYD-010 confirm do import idempotente, atômico e em lote (fase 1 em implementação: SPEC-016@api), AYD-011 limite do cartão e saldo não barram o import (em implementação: SPEC-017@api, SPEC-008@web, SPEC-009@mobile), AYD-012 confirm do import sem resposta e envio que não prende a tela (em implementação: SPEC-010@web, SPEC-011@mobile), AYD-013 crédito/estorno no import (em implementação: SPEC-018@api, SPEC-011@web, SPEC-012@mobile, SPEC-019@api, SPEC-012@web, SPEC-013@mobile), AYD-014 dinheiro em centavos inteiros (em implementação: SPEC-020@api, SPEC-013@web, SPEC-014@mobile); ROAD e ADRs ainda pendentes)
 
 ## Grafo de documentos
 | Camada | ID | Documento | Status | Refina | Detalhado por |
 |--------|----|-----------|--------|--------|----------------|
 | Produto      | PROD-001 | Visão & estratégia | draft    | —        | REQ-001 |
-| Requisitos   | REQ-001  | Requisitos         | draft    | PROD-001 | AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013 |
+| Requisitos   | REQ-001  | Requisitos         | draft    | PROD-001 | AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-008, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013, AYD-014 |
 | Design       | AYD-001  | (exemplo) Feature  | draft    | REQ-001  | SPEC-001@api, SPEC-001@web |
 | Design       | AYD-002  | Monitoramento e observabilidade | draft | REQ-001 | — (nenhuma SPEC formal ainda) |
 | Design       | AYD-003  | Análises financeiras (visão ao longo do tempo) | draft | REQ-001 | SPEC-002@api, SPEC-002@mobile, SPEC-002@web |
@@ -35,6 +35,7 @@ owner: Silvio Ubaldino
 | Design       | AYD-011  | Limite do cartão e saldo da carteira não barram o import | draft | REQ-001 | SPEC-017@api, SPEC-008@web, SPEC-009@mobile |
 | Design       | AYD-012  | Confirm do import com resultado desconhecido (web e mobile) | draft | REQ-001 | SPEC-010@web, SPEC-011@mobile |
 | Design       | AYD-013  | Crédito e estorno no import (sentido da linha) | draft | REQ-001 | SPEC-018@api, SPEC-011@web, SPEC-012@mobile, SPEC-019@api, SPEC-012@web, SPEC-013@mobile |
+| Design       | AYD-014  | Dinheiro em centavos inteiros | draft | REQ-001 | SPEC-020@api, SPEC-013@web, SPEC-014@mobile |
 | Roadmap      | ROAD-001 | Roadmap            | draft    | PROD-001 | — |
 | Decisão prod | PDR-001  | (exemplo)          | accepted | —        | — |
 | Decisão arq  | ADR-001  | (exemplo)          | accepted | —        | — |
@@ -97,13 +98,17 @@ PROD-001
    │          ├ AYD-012 (confirm sem resposta, web e mobile) ─┬─ SPEC-010@web
    │          │  │                                             └─ SPEC-011@mobile
    │          │  └ o reenvio depende de AYD-009 e AYD-010
-   │          └ AYD-013 (crédito/estorno no import) ─┬─ SPEC-018@api
-   │             │                                    ├─ SPEC-011@web
-   │             │                                    ├─ SPEC-012@mobile
-   │             │                                    ├─ SPEC-019@api (fase 4)
-   │             │                                    ├─ SPEC-012@web (fase 5)
-   │             │                                    └─ SPEC-013@mobile (fase 5)
-   │             └ revisa o fallback do AYD-006 e a categoria da fatura no AYD-008
+   │          ├ AYD-013 (crédito/estorno no import) ─┬─ SPEC-018@api
+   │          │  │                                    ├─ SPEC-011@web
+   │          │  │                                    ├─ SPEC-012@mobile
+   │          │  │                                    ├─ SPEC-019@api (fase 4)
+   │          │  │                                    ├─ SPEC-012@web (fase 5)
+   │          │  │                                    └─ SPEC-013@mobile (fase 5)
+   │          │  └ revisa o fallback do AYD-006 e a categoria da fatura no AYD-008
+   │          └ AYD-014 (dinheiro em centavos inteiros) ─┬─ SPEC-020@api
+   │             │                                       ├─ SPEC-013@web
+   │             │                                       └─ SPEC-014@mobile
+   │             └ todo campo de dinheiro dos contratos ganha um par `_cents`
    └─ ROAD-001
 (PDR / ADR / ARCH / GLO referenciados transversalmente por todos)
  ARCH = topologia vigente (C4 vivo); atualizado quando entra/sai serviço ou integração.

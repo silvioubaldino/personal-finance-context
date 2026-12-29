@@ -4,12 +4,12 @@ type: design
 title: Planejamentos — orçado × realizado (agregação no servidor)
 status: approved
 created: 2026-08-17
-updated: 2026-08-22
+updated: 2026-12-28
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-002@api, SPEC-003@web, SPEC-004@mobile, SPEC-005@web, SPEC-006@api]
-related: [AYD-003, GLO]
+related: [AYD-003, AYD-014, GLO]
 tags: [estimate, planning, balance, consistency]
 superseded_by: null
 ---

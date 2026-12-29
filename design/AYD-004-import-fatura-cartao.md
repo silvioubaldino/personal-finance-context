@@ -9,7 +9,7 @@ owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-001@api, SPEC-001@web, SPEC-001@mobile]
-related: [AYD-002, AYD-007, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013, GLO]
+related: [AYD-002, AYD-007, AYD-009, AYD-010, AYD-011, AYD-012, AYD-013, AYD-014, GLO]
 tags: [invoice, statement, import, ai]
 superseded_by: null
 ---
