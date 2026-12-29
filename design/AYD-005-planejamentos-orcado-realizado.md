@@ -4,11 +4,11 @@ type: design
 title: Planejamentos — orçado × realizado (agregação no servidor)
 status: approved
 created: 2026-08-17
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-002@api, SPEC-003@web, SPEC-004@mobile, SPEC-005@web, SPEC-006@api]
+children: [SPEC-002@api, SPEC-003@web, SPEC-004@mobile, SPEC-005@web, SPEC-006@api, SPEC-022@api, SPEC-014@web, SPEC-023@api]
 related: [AYD-003, AYD-014, GLO]
 tags: [estimate, planning, balance, consistency]
 superseded_by: null
@@ -317,11 +317,20 @@ apenas para o `CategoryDetailsModal`, que precisa da lista e não do agregado.
 | 1 | context | ✅ **Concluída (18/ago/2026)** — as três decisões resolvidas e este AYD em `approved`; o contrato está congelado e a Fase 2 pode começar |
 | 2 | api | `SPEC-002@api` (com o plano embutido); usecase de summary; **correção de `GetSumByCategory` / `GetEstimateByCategory`**; normalização de sinal na escrita; swagger; endpoints antigos intactos |
 | 3 | web · mobile (paralelo) | `SPEC-003@web` e `SPEC-004@mobile`; consumir o summary; apagar a agregação local (inclui os dois `useEstimateBalance` órfãos) |
-| 3.5 | web | `SPEC-005@web` — migrar o CRUD de `Estimate` para `/v2/estimate/*` (decisão 3); pré-requisito da Fase 4 |
-| 4 | api | `SPEC-006@api` — aposentar `/estimate`, `/sub-estimate`, `/balance/estimate/period`, `internal/domain/estimate/*`, `internal/domain/balance/*` e `/v2/balance/estimate/period` |
+| 3.5 | web | `SPEC-014@web` — migrar o CRUD de `Estimate` para `/v2/estimate/*` (decisão 3), junto com o resto das rotas legadas; pré-requisito da Fase 4. A api fecha as diferenças em `SPEC-022@api` (abaixo) |
+| 4 | api | `SPEC-023@api` — aposentar `/estimate`, `/sub-estimate`, `/balance/estimate/period`, `internal/domain/estimate/*` e `internal/domain/balance/*`. `/v2/balance/estimate/period` fica para depois |
 
 A Fase 3 só começa depois da 2; a Fase 4 só depois de web e mobile em produção **e** da
 Fase 3.5 (enquanto o web escrever no legacy, o legacy não sai).
+
+**Regras da escrita em `/v2/estimate/*` e `/v2/sub-estimate/*` (Fase 3.5):**
+
+- um `Estimate` por `Category` (e um por `Subcategory`) no mês; repetir responde `409`;
+- `POST /v2/sub-estimate/` exige `estimate_category_id`, e a `Subcategory` precisa ser da mesma
+  `Category`; senão, `400`;
+- se a soma das `Subcategory`s passar do valor da `Category`, o valor da `Category` sobe até a soma,
+  na mesma transação. Nunca desce sozinho;
+- reduzir a `Category` para menos que a soma continua aceito.
 
 **Cobertura obrigatória (Fase 2):** um caso table-driven **por regra** da tabela de
 semântica, mais um *golden file* com o cenário de "Impacto medido" acima. O que permitiu esta

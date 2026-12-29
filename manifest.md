@@ -25,10 +25,10 @@ owner: Silvio Ubaldino
 | Design       | AYD-002  | Monitoramento e observabilidade | draft | REQ-001 | — (nenhuma SPEC formal ainda) |
 | Design       | AYD-003  | Análises financeiras (visão ao longo do tempo) | draft | REQ-001 | SPEC-002@api, SPEC-002@mobile, SPEC-002@web |
 | Design       | AYD-004  | Import de fatura de cartão de crédito | draft | REQ-001 | SPEC-001@api, SPEC-001@web, SPEC-001@mobile |
-| Design       | AYD-005  | Transferência interna entre carteiras | draft | REQ-001 | SPEC-003@mobile |
-| Design       | AYD-005  | Planejamentos — orçado × realizado (agregação no servidor) | draft | REQ-001 | — (nenhuma SPEC ainda) |
+| Design       | AYD-005  | Transferência interna entre carteiras | draft | REQ-001 | SPEC-003@mobile, SPEC-022@api |
+| Design       | AYD-005  | Planejamentos — orçado × realizado (agregação no servidor) | approved | REQ-001 | SPEC-002@api, SPEC-003@web, SPEC-004@mobile, SPEC-005@web, SPEC-006@api, SPEC-022@api, SPEC-014@web, SPEC-023@api |
 | Design       | AYD-006  | Categoria de fallback do import (entrada não categorizada) | draft | REQ-001 | — (nenhuma SPEC ainda) |
-| Design       | AYD-007  | Adiantamento de fatura de cartão de crédito | draft | REQ-001 | SPEC-010@api, SPEC-003@web, SPEC-005@mobile |
+| Design       | AYD-007  | Adiantamento de fatura de cartão de crédito | draft | REQ-001 | SPEC-010@api, SPEC-003@web, SPEC-005@mobile, SPEC-022@api |
 | Design       | AYD-008  | MCP server — IAs externas leem, adicionam, editam e importam (com confirmação) | draft | REQ-001 | SPEC-011@api, SPEC-004@web (F1); SPEC-012@api, SPEC-005@web, SPEC-006@mobile (F2); SPEC-013@api, SPEC-006@web, SPEC-007@mobile (F3); SPEC-014@api, SPEC-007@web, SPEC-008@mobile (F4); SPEC-015@api (F5); SPEC-021@api (sentido no cartão) |
 | Design       | AYD-009  | Confirm do import idempotente e atômico | draft | REQ-001 | SPEC-016@api |
 | Design       | AYD-010  | Performance do confirm do import (gravação em lote) | draft | REQ-001 | SPEC-016@api |
@@ -38,6 +38,7 @@ owner: Silvio Ubaldino
 | Design       | AYD-014  | Dinheiro em centavos inteiros | draft | REQ-001 | SPEC-020@api, SPEC-013@web, SPEC-014@mobile |
 | Roadmap      | ROAD-001 | Roadmap            | draft    | PROD-001 | — |
 | Decisão prod | PDR-001  | (exemplo)          | accepted | —        | — |
+| Decisão prod | PDR-002  | Saldo negativo não bloqueia o usuário | accepted | — | — |
 | Decisão arq  | ADR-001  | (exemplo)          | accepted | —        | — |
 | Arquitetura  | ARCH     | Visão de arquitetura (C4 vivo) | approved | — | — |
 | Glossário    | GLO      | Linguagem ubíqua   | approved | —        | — |
