@@ -101,6 +101,14 @@ GET  /v2/mcp/connect-info                       → { mcp_url, directories: { cl
   aprovado, `finance:read` está sempre presente.
 - **Allowlist de `redirect_uri` (padrão):** `https://claude.ai/api/mcp/auth_callback` e
   `https://chatgpt.com/connector_platform_oauth_redirect`, configurável por ambiente.
+- **Emissor na resposta (RFC 9207):** a descoberta (`/.well-known/oauth-authorization-server`)
+  anuncia `authorization_response_iss_parameter_supported: true`, e toda resposta de autorização
+  enviada ao `redirect_uri` (`code`, `access_denied` e demais erros) leva `iss`, idêntico ao
+  `issuer` da descoberta. O redirect para o web (`/conectar-ia`) não leva. O web segue só
+  navegando para o `redirect_to` recebido; web e mobile não mudam.
+  Por quê: segundo a [documentação da OpenAI](https://developers.openai.com/plugins/build/auth),
+  só com isso o ChatGPT usa o callback estável, já na allowlist; sem isso usa
+  `https://chatgpt.com/connector/oauth/{callback_id}`, um por app, que a allowlist recusa.
 
 - **Tokens opacos**, guardados como hash. Access token: 1 h. Refresh: 30 dias, rotativo.
 - **Reuso (F3):**
@@ -591,6 +599,7 @@ política de privacidade promete: escritas e conexões desconectadas por até 12
 | Injeção cruzada / auto-confirmação | `summary` verificado no diálogo do host; uso único por conexão; raio de dano pequeno; cota; atividade + push |
 | Exfiltração pelo host | Sem canal de saída no servidor; tetos de período e página; markdown neutralizado; aviso no consentimento |
 | Cliente falso / phishing | Allowlist de `redirect_uri`; escrita opt-in; login recente (≤ 5 min); push de nova conexão; `client_name` do DCR sanitizado |
+| Mix-up de servidor de autorização | `iss` na resposta de autorização (RFC 9207), para o cliente conferir o emissor |
 | Roubo de token | Opaco + hash, 1 h; rotação com detecção de reuso (tolerância de 30 s só no refresh); revogação imediata |
 | Confused deputy / IDOR | Só o nosso token com `resource` = `/mcp`; usecases escopados pelo `user_id`; `not_found` indistinguível |
 | DNS rebinding / DoS | `Origin` → 403 no `/mcp` e `/oauth/*`; rate limit por IP em `/authorize`, `/register`, `/token` e `/revoke`; máx. 20 clientes órfãos por IP; CORS por endpoint; `max-instances` 1 |
