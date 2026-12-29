@@ -4,11 +4,11 @@ type: design
 title: Dinheiro em centavos inteiros
 status: draft
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: []
+children: [SPEC-020@api, SPEC-013@web, SPEC-014@mobile]
 related: [AYD-003, AYD-004, AYD-005, AYD-007, AYD-008, AYD-009, AYD-013, GLO]
 tags: [money, contract, migration, mcp]
 superseded_by: null
@@ -45,9 +45,9 @@ mais. Arredondar só na resposta não basta: o dado gravado continuaria errado.
 
 | Repo | Papel nesta feature | SPEC gerada |
 |------|---------------------|-------------|
-| api | Banco, cálculo e contrato em centavos; mantém os campos atuais; MCP e `Agent` seguem em reais, na borda | a criar |
-| web | Lê e envia `_cents`; estado e cálculo em centavos; só a formatação divide por 100 | a criar |
-| mobile | Idem web; invalida o cache persistido | a criar |
+| api | Banco, cálculo e contrato em centavos; mantém os campos atuais; MCP e `Agent` seguem em reais, na borda | SPEC-020@api (fases 1 e 2) |
+| web | Lê e envia `_cents`; estado e cálculo em centavos; só a formatação divide por 100 | SPEC-013@web (fase 3) |
+| mobile | Idem web; invalida o cache persistido | SPEC-014@mobile (fase 3) |
 
 ## Decisões de design
 
@@ -149,7 +149,7 @@ Em todo `INSERT` e `UPDATE`, a trigger decide pelo que mudou:
 | O que a escrita mudou | Trigger preenche |
 |---|---|
 | `_cents` (api nova), com ou sem a coluna antiga | coluna antiga = `_cents / 100` |
-| Só a coluna antiga (api anterior) | `_cents` = valor arredondado |
+| Só a coluna antiga (api anterior) | `_cents` = valor arredondado, e a coluna antiga fica com esse mesmo valor |
 
 Um protótipo dessa trigger no Postgres 16 manteve as colunas iguais em insert, update e
 `balance + delta`, vindos dos dois lados. `3367.5800000000004` virou `336758` e `3367.58`.
@@ -294,8 +294,8 @@ antes da fase 2, porque ignoraria `amount_cents` e gravaria zero. A fase 4 exige
 
 ## Fora de escopo / questões em aberto
 
-- [ ] **Q1: assinatura e cupom.** Preços já são `DECIMAL(10,2)` no banco e não entram em somas de
-      saldo. **Recomendação:** deixar fora, e tratar em outro AYD se necessário. Este AYD assume isso.
+- [x] **Q1, decidida em 29/12/2026:** assinatura e cupom ficam fora. Os preços já são
+      `DECIMAL(10,2)` no banco e não entram em somas de saldo.
 - [ ] **Q2: linhas antigas com fração de centavo.** Falta contar em produção (fase 1). Se houver
       muitas, decidir se vale recalcular o saldo das `Wallet`s afetadas, com aviso ao usuário.
 - **Fora de escopo:** outras moedas, moedas sem centavos, migrar o web das rotas legadas para `/v2`,
