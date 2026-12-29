@@ -3,7 +3,7 @@ id: META-changelog
 type: meta
 title: Changelog do repo de contexto
 status: approved
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 ---
 
@@ -30,6 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+- Updated AYD-008: on credit card movements the AI assistant takes the direction from the `amount` sign, so refunds read as income and keep their direction when edited [PR#35](https://github.com/silvioubaldino/personal-finance-context/pull/35)
 - Updated AYD-013: invoice refunds stay in expense categories (app and AI assistant), statement suggestions that contradict the line direction are dropped, `classify` accepts an optional `source_type`, and the sign diagnosis is recorded [PR#32](https://github.com/silvioubaldino/personal-finance-context/pull/32)
 - Updated AYD-012: the import confirm no longer holds the review screen, web and mobile announce the outcome with a global notice, and a new import waits for the one being sent [PR#31](https://github.com/silvioubaldino/personal-finance-context/pull/31)
 - Updated AYD-011: cards with a negative limit stay editable and the mobile card list stops discounting the invoice twice [PR#30](https://github.com/silvioubaldino/personal-finance-context/pull/30)

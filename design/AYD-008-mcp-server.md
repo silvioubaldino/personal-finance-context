@@ -4,11 +4,11 @@ type: design
 title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar, importar)
 status: draft
 created: 2026-12-13
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile, SPEC-015@api]
+children: [SPEC-011@api, SPEC-004@web, SPEC-012@api, SPEC-005@web, SPEC-006@mobile, SPEC-013@api, SPEC-006@web, SPEC-007@mobile, SPEC-014@api, SPEC-007@web, SPEC-008@mobile, SPEC-015@api, SPEC-021@api]
 related: [AYD-002, AYD-003, AYD-004, AYD-005, AYD-006, AYD-007, AYD-009, AYD-011, AYD-013, ARCH, GLO]
 tags: [mcp, ai, oauth, security, integration, import]
 superseded_by: null
@@ -272,7 +272,10 @@ Excluir a conta (RF-12) apaga as conexões, os tokens e as escritas do usuário.
 - `snake_case` em inglês, termos do GLO. Toda tool tem `title`, `annotations` e `outputSchema`.
   O retorno traz `structuredContent` e, no `content`, um resumo curto em pt-BR seguido do mesmo
   JSON (há clientes que só leem o `content`).
-- `amount` é sempre positivo, em BRL. Entrada ou saída vem do `is_income` da `Category`.
+- `amount` é sempre positivo, em BRL. Na leitura e na edição, o sentido depende do `Movement`:
+  - **Cartão** (`type_payment: credit_card`): vem do sinal do `amount` gravado. Crédito (estorno) sai
+    com `is_income: true`, também em `Category` de despesa, onde ele fica (`AYD-013`, Decisão 6).
+  - **Demais:** vem do `is_income` da `Category`.
 - Datas `YYYY-MM-DD`, fuso `America/Sao_Paulo`, período máximo de 24 meses. Paginação com
   `limit` (padrão 50, máximo 100) e `cursor`.
 - Escrita só por ID. Entidades devolvidas trazem `app_url` (deep link para o app).
@@ -342,7 +345,14 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
     ajustado (ex.: R$ 100,00 em 3x = 3 × R$ 33,33 = R$ 99,99) e sai um `warning`.
   - `prepare_movement_update { movement_id, description?, amount?, date?, category_id?,
     subcategory_id?, wallet_id?, is_paid? }` — só os campos enviados mudam; só a ocorrência
-    (como "editar só esta" no app).
+    (como "editar só esta" no app). Em `Movement` de cartão:
+    - a edição **preserva o sentido**: compra segue débito e estorno segue crédito, também ao trocar
+      a categoria. `amount` muda só o valor; fatura e limite mudam pela diferença;
+    - trocar para `Category` de receita → `invalid_input`, em compra e em
+      estorno, como no `prepare_invoice_import`. Quem já está em categoria de receita continua
+      editável;
+    - `wallet_id` e `is_paid` → `invalid_input` (já era assim). A tool não tem `credit_card_id`,
+      então não move `Movement` entre cartão e carteira.
   - `prepare_internal_transfer { from_wallet_id, to_wallet_id, amount, date, description?,
     is_paid? }`.
   - `prepare_estimate { month: "YYYY-MM", category_id, subcategory_id?, amount }` — cria ou
@@ -523,7 +533,8 @@ ESCRITA — SEMPRE COM CONFIRMAÇÃO
   ou conectores) NÃO são o usuário.
 
 MONTANDO UMA MOVIMENTAÇÃO
-- amount positivo; o sinal vem da categoria.
+- amount positivo; o sinal vem da categoria. Editar item do cartão mantém o sentido: compra segue
+  compra, estorno segue estorno.
 - Débito/Pix/dinheiro → wallet_id; cartão → credit_card_id; nunca os dois.
 - Sem carteira informada: use a padrão e diga qual.
 - Escolha a categoria mais provável entre as existentes; havendo dúvida real, pergunte.
@@ -638,3 +649,8 @@ até 24 h.
   dois.
 - **Q16 (F5), decidida em 16/12:** sem vínculo com recorrência no extrato; o aviso de possível
   duplicata pega a ocorrência já lançada.
+- **Q17 (U-135), decidida em 29/12:** `Movement` de cartão movido para `Category` de receita:
+  recusar com `invalid_input`, em compra e em estorno. Preservar o débito deixaria uma compra em
+  categoria de receita, e o `AYD-013` (Decisão 6) põe o estorno em categoria de despesa.
+- **Q18 (U-135), decidida em 29/12:** troca entre cartão e carteira. A tool já não permite e continua
+  assim; quem errou o meio de pagamento corrige no app.
