@@ -4,12 +4,12 @@ type: design
 title: Limite do cartão e saldo da carteira não barram o import
 status: draft
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
 children: [SPEC-017@api, SPEC-008@web, SPEC-009@mobile]
-related: [AYD-004, AYD-007, AYD-008, AYD-009, GLO]
+related: [PDR-002, AYD-004, AYD-007, AYD-008, AYD-009, GLO]
 tags: [invoice, statement, credit-card, wallet, import, limit]
 superseded_by: null
 ---
@@ -55,7 +55,7 @@ pagamento vier antes dos créditos no arquivo.
 | 5 | **Crédito nunca é barrado por limite**, em nenhum caminho. A regra só olha valores negativos. | Com o limite em −500, um estorno de +100 deixa −400 e a regra atual recusaria o que melhora o limite. |
 | 6 | **O MCP segue a mesma regra:** `prepare_invoice_import` avisa e o `confirm_write` aplica. `prepare_movements` continua barrando, como o lançamento manual. | O mesmo arquivo tem que dar o mesmo resultado pelo app e pela IA. |
 | 7 | **No import do extrato, pagamento de fatura não é recusado por saldo**, na quitação e no adiantamento. A `Wallet` pode ficar negativa, como já acontece com as outras linhas. | O extrato registra o que o banco já fez. |
-| 8 | **Pelo botão, pagar ou adiantar fatura continua exigindo saldo.** | Ali é uma ação nova do usuário. |
+| 8 | **Pelo botão, pagar ou adiantar fatura também não exige saldo.** | PDR-002. |
 | 9 | **Cartão com limite negativo continua editável.** O `PUT` do cartão aceita `credit_limit` negativo só quando é igual ao atual; outro valor negativo é recusado, e a criação segue exigindo valor não negativo. | O `PUT` manda o cartão inteiro: sem isso, nem o nome poderia ser trocado. |
 
 **Descartado:** perguntar "importar mesmo assim?" antes de gravar (a resposta seria sempre sim) e
@@ -153,7 +153,7 @@ Cenário: pagamento de fatura no extrato sem saldo
 
 Cenário: pagamento pelo botão sem saldo
   Quando pago a fatura pelo botão com saldo insuficiente
-  Então o pagamento é recusado, como hoje
+  Então a fatura é quitada e a carteira fica negativa
 
 Cenário: editar cartão com limite negativo
   Dado um cartão com limite disponível de −R$ 350,20
@@ -177,7 +177,8 @@ Cenário: import pela IA
 
 - **AYD-004:** sai o `403` de limite do `confirm-invoice`; o risco "Estouro de limite" aponta para
   cá.
-- **AYD-007:** a linha do extrato segue a regra do `pay`, menos a exigência de saldo.
+- **AYD-007:** a linha do extrato segue a regra do `pay`.
+- **PDR-002:** saldo negativo não bloqueia nenhuma operação.
 - **AYD-008:** limite insuficiente vira aviso no import de fatura.
 
 ## Fora de escopo / questões em aberto

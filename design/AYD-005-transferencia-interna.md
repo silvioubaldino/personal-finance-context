@@ -4,12 +4,12 @@ type: design
 title: Transferência interna entre carteiras
 status: draft
 created: 2026-08-20
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-003@mobile]
-related: [AYD-003, AYD-014, GLO]
+children: [SPEC-003@mobile, SPEC-022@api]
+related: [PDR-002, AYD-003, AYD-014, GLO]
 tags: [wallet, movement, internal-transfer]
 superseded_by: null
 ---
@@ -172,8 +172,6 @@ request. Response (`200`): mesmo shape do `POST`, com `is_paid: false` nas duas 
 | `pay` chamado com o par já `is_paid: true` | pay | `ErrMovementAlreadyPaid` | `409` |
 | `revert-pay` chamado com o par `is_paid: false` | revert-pay | `ErrMovementNotPaid` | `409` |
 | Pernas do par com `is_paid` divergente (corrupção de dados) | pay, revert-pay | `ErrTransferPairInconsistentPayment` | `409` |
-| Saldo insuficiente na origem (criar/atualizar com `is_paid`, ou `pay`) | criar, atualizar, pay | `ErrInsufficientBalance` | `422` |
-| Saldo insuficiente no destino (o que foi transferido já foi gasto) | revert-pay | `ErrInsufficientBalance` | `422` |
 | Falha de repositório | todos | — | `500` |
 
 Este contrato serve **api → web** e **api → mobile**; nenhum cliente redefine campo ou
@@ -215,7 +213,7 @@ sequenceDiagram
 
   U->>C: escolhe "Transferência", origem, destino, valor, data
   C->>A: POST /v2/transfers/ (user_token)
-  A->>A: valida (origem≠destino, amount>0, data, saldo se is_paid)
+  A->>A: valida (origem≠destino, amount>0, data)
   A->>D: BEGIN
   A->>D: INSERT movement saída  (-amount, wallet origem,  pair_id, internal_transfer)
   A->>D: INSERT movement entrada (+amount, wallet destino, pair_id, internal_transfer)
@@ -268,8 +266,6 @@ POST /v2/transfers/{pair_id}/revert-pay
        └─ usecase.PayTransfer.Execute / Revert  (internal/usecase/pay_transfer_usecase.go)
             ├─ MovementRepository.FindByPairID → identifyTransferPair
             ├─ valida is_paid consistente nas duas pernas (senão ErrTransferPairInconsistentPayment)
-            ├─ valida saldo na carteira certa por direção
-            │    (pay → origem; revert-pay → destino, decisão #13)
             └─ txManager.WithTransaction
                  ├─ walletBalanceChanges  (1 write líquido por carteira)
                  └─ MovementRepository.UpdateIsPaid ×2
@@ -314,26 +310,25 @@ métrica (`movements-view`, `PlanningScreen`) já estão corretas.
 | 5 | `amount` sempre positivo no request; a api deriva os sinais | O cliente não deve poder gravar um par com sinais incoerentes |
 | 6 | Descrição gerada pela api (`"Transferência de X para Y"`), com o texto do usuário como sufixo | As duas pernas ficam auto-explicativas na lista sem o usuário digitar nada |
 | 7 | `is_paid: false` é permitido (transferência agendada) e **não** mexe em `Balance` | Mesma semântica de "pago" do resto do produto (`Balance` = pagos) |
-| 8 | Saldo insuficiente **bloqueia** a transferência, mas só quando `is_paid` | Uma transferência futura ainda não tirou dinheiro de lugar nenhum |
+| 8 | Saldo insuficiente **não bloqueia** a transferência; a `Wallet` pode ficar negativa | PDR-002 |
 | 9 | As duas pernas **aparecem** na lista de transações | O usuário precisa enxergar o movimento do dinheiro; escondê-las faria o saldo da carteira "andar sozinho" |
 | 10 | Exclusão feita em **cada agregado**, não filtrando na origem do `GET /v2/movements/` | A lista precisa das transferências; só os agregados não. Filtrar na fonte quebraria a decisão #9 |
 | 11 | Contagem de plano (`movements_per_month`) deve valer para a transferência, contando **1** | É uma ação do usuário, não duas. Contar 2 puniria quem transfere; contar 0 (comportamento atual) abre um bypass do limite do plano `free` |
 | 12 | Editar/apagar uma perna opera sobre **o par inteiro** | Meia transferência é um estado inválido: um saldo se mexe e o outro não |
 | 13 | `pay`/`revert-pay` são endpoints dedicados por `pair_id` (`POST /v2/transfers/{pair_id}/pay`), não `POST /v2/movements/{id}/pay` reaproveitado | Mesma razão da #12: liquidar/reverter uma perna isolada deixaria uma carteira com o saldo movido e a outra não. O endpoint de `movement` bloqueia pernas de `internal_transfer` (`ErrTransferMustUsePairEndpoint`) e devolve a operação para cá |
-| 14 | Saldo suficiente é validado na carteira **de origem** ao liquidar (`pay`) e na carteira **de destino** ao reverter (`revert-pay`) | `pay` debita a origem — ela precisa ter saldo para sair. `revert-pay` estorna o crédito do destino — ele precisa ainda ter o dinheiro que recebeu (se já foi gasto, reverter deixaria o saldo negativo) |
+| 14 | `pay` e `revert-pay` também não checam saldo, nem na origem nem no destino | PDR-002 |
 
 ## Decisões relacionadas
 
-Nenhum `ADR`/`PDR` aplicável — sem mudança de topologia e sem decisão de produto formal
-registrada. Depende de `AYD-003` no ponto do `GetExpenseMovements` (questão em aberto de lá).
+**PDR-002:** saldo negativo não bloqueia. Sem mudança de topologia. Depende de `AYD-003` no ponto do `GetExpenseMovements` (questão em aberto de lá).
 
 ## O que falta para concluir
 
 ### api
 
 - [x] **Mapear os erros de transferência no `HandleErr`** — `ErrSameWalletTransfer`,
-      `ErrInvalidTransferAmount`, `ErrDateRequired` → `400`; `ErrInsufficientBalance` →
-      `422`; `ErrTransferPairNotFound` → `404`; `ErrMovementAlreadyPaid`,
+      `ErrInvalidTransferAmount`, `ErrDateRequired` → `400`;
+      `ErrTransferPairNotFound` → `404`; `ErrMovementAlreadyPaid`,
       `ErrMovementNotPaid`, `ErrTransferPairInconsistentPayment` → `409`. Todos mapeados em
       `errors_handler.go::toAPIError`, batendo com o `swagger.yaml`.
 - [ ] **Excluir `internal_transfer` dos agregados restantes** — `monthly_series`, `kpis` e
@@ -360,7 +355,7 @@ registrada. Depende de `AYD-003` no ponto do `GetExpenseMovements` (questão em 
 - [x] **Testes** — `transfer_usecase_test.go`, `update_transfer_usecase_test.go`,
       `delete_transfer_usecase_test.go` e `pay_transfer_usecase_test.go` cobrem criação,
       atualização, remoção, liquidação e reversão, incluindo os cenários de erro (par
-      inconsistente, saldo insuficiente em cada direção, par incompleto). Falta cobertura
+      inconsistente, par incompleto). Falta cobertura
       para as exclusões de agregado (item acima).
 
 ### web

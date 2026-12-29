@@ -4,12 +4,12 @@ type: design
 title: Adiantamento de fatura de cartão de crédito (Invoice Advance Payment)
 status: draft
 created: 2026-11-26
-updated: 2026-12-28
+updated: 2026-12-29
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
-children: [SPEC-010@api, SPEC-003@web, SPEC-005@mobile]
-related: [AYD-004, AYD-003, AYD-005, AYD-011, AYD-014, GLO]
+children: [SPEC-010@api, SPEC-003@web, SPEC-005@mobile, SPEC-022@api]
+related: [PDR-002, AYD-004, AYD-003, AYD-005, AYD-011, AYD-014, GLO]
 tags: [invoice, credit-card, payment, import, statement]
 superseded_by: null
 ---
@@ -241,8 +241,8 @@ Com a `Wallet` do import (`wallet_id`), a data e o valor da linha, ele executa:
   parcialmente, e a sobra vai para a fatura seguinte;
 - `kind: "advance"` ⇒ a mesma regra do `POST .../advance-payments`.
 
-Exceção (AYD-011): aqui o saldo insuficiente da `Wallet` **não recusa** a linha, porque o banco já
-debitou.
+Saldo insuficiente da `Wallet` não recusa o pagamento nem o adiantamento, no extrato ou pelo botão
+(PDR-002).
 
 Comportamento:
 - Viola a regra (fatura já paga, valor ≥ restante num `advance`...)? O item vai para `errors`
