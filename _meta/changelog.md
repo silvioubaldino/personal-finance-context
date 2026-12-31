@@ -30,7 +30,7 @@ repo adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
-- Updated AYD-008: the AI assistant can create monthly recurring movements on wallets, with preview, confirmation and duplicate protection
+- Updated AYD-008: the AI assistant can create monthly recurring movements on wallets, with preview, confirmation and duplicate protection [PR#39](https://github.com/silvioubaldino/personal-finance-context/pull/39)
 - Added PDR-002: a negative wallet balance no longer blocks payments, transfers or invoices; updated AYD-005, AYD-007 and AYD-011 accordingly, and defined the planning write rules the web needs on v2 [PR#37](https://github.com/silvioubaldino/personal-finance-context/pull/37)
 - Updated AYD-008: OAuth authorization responses identify the issuer (`iss`, RFC 9207), so ChatGPT can use its stable callback [PR#36](https://github.com/silvioubaldino/personal-finance-context/pull/36)
 - Updated AYD-008: on credit card movements the AI assistant takes the direction from the `amount` sign, so refunds read as income and keep their direction when edited [PR#35](https://github.com/silvioubaldino/personal-finance-context/pull/35)
