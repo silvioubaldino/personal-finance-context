@@ -4,7 +4,7 @@ type: design
 title: MCP server — conectar IAs externas ao Personal Finance (ler, adicionar, editar, importar)
 status: draft
 created: 2026-12-13
-updated: 2026-12-29
+updated: 2026-12-31
 owner: Silvio Ubaldino
 affects: [api, web, mobile]
 parents: [REQ-001]
@@ -223,6 +223,7 @@ GET /v2/mcp/connections/:id/activity?limit=20&cursor=<opaco>
   "items": [ {
     "id": "<uuid>",                       // WriteConfirmation
     "tool": "prepare_movements" | "prepare_movement_update" | "prepare_internal_transfer" | "prepare_estimate"
+          | "prepare_recurrent_movement"
           | "prepare_statement_import" | "prepare_invoice_import",   // os dois últimos a partir da F5
     "summary": "<texto do servidor, pt-BR>",
     "changes": [ { "label": "Valor", "before": "R$ 40,00" | null, "after": "R$ 42,00" | null } ],
@@ -318,6 +319,7 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
 | `prepare_movement_update` | idem `prepare_movements` | Edita um `Movement` (só uma ocorrência; não edita transferência nem pagamento de fatura) |
 | `prepare_internal_transfer` | idem `prepare_movements` | Uma `InternalTransfer` |
 | `prepare_estimate` | idem `prepare_movements` | Cria ou atualiza um `Estimate` |
+| `prepare_recurrent_movement` | idem `prepare_movements` | Cria uma `RecurrentMovement` mensal numa `Wallet`, sem data final, com a primeira ocorrência |
 | `prepare_statement_import` (F5) | idem `prepare_movements` | Importa de 1 a 100 linhas de extrato numa `Wallet` (ver "Import de extrato e fatura (F5)") |
 | `prepare_invoice_import` (F5) | idem `prepare_movements` | Importa de 1 a 100 itens de fatura num `CreditCard` (idem) |
 | `confirm_write` | `readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false` | Aplica a prévia |
@@ -337,7 +339,7 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
   - Entidade mudou desde a prévia → `conflict`.
 - **Risco residual:** um modelo manipulado, num host em "sempre permitir", pode confirmar
   sozinho. Ele é contido por:
-  - raio de dano pequeno: sem remoção, sem "desta em diante", sem criar recorrência, lote ≤ 20
+  - raio de dano pequeno: sem remoção, sem "desta em diante", recorrência só uma por prévia, lote ≤ 20
     (import ≤ 100 linhas, todas com hash de idempotência e listadas na "Atividade da IA");
   - cota diária;
   - "Atividade da IA", com antes → depois para corrigir no app;
@@ -363,6 +365,14 @@ Todas com `readOnlyHint: true, destructiveHint: false, idempotentHint: true, ope
       então não move `Movement` entre cartão e carteira.
   - `prepare_internal_transfer { from_wallet_id, to_wallet_id, amount, date, description?,
     is_paid? }`.
+  - `prepare_recurrent_movement { description, amount, start_date, category_id, subcategory_id?,
+    wallet_id?, type_payment?, is_paid?, allow_duplicate? }` — recorrência mensal, a mesma do app.
+    `type_payment`: `pix | debit_card | money | ted | doc` (padrão `debit_card`); não há
+    recorrência em `CreditCard`. `wallet_id` e `is_paid` (só da primeira ocorrência) seguem
+    `prepare_movements`. Recorrência ativa com a mesma descrição (sem diferenciar maiúsculas) e o
+    mesmo valor → `invalid_input`, salvo `allow_duplicate: true`. Saem `warning`s para recorrência
+    parecida, lançamentos avulsos equivalentes do mês inicial em diante, data inicial em mês
+    passado e dia 29 a 31. Vale o `Limits` de recorrências.
   - `prepare_estimate { month: "YYYY-MM", category_id, subcategory_id?, amount }` — cria ou
     atualiza o valor orçado da `Category` (ou `Subcategory`) no mês.
 - **Saída de `prepare_*`:** `{ confirmation_id, expires_at, summary, changes: [ { label,
@@ -546,6 +556,8 @@ MONTANDO UMA MOVIMENTAÇÃO
 - Débito/Pix/dinheiro → wallet_id; cartão → credit_card_id; nunca os dois.
 - Sem carteira informada: use a padrão e diga qual.
 - Escolha a categoria mais provável entre as existentes; havendo dúvida real, pergunte.
+- Conta fixa mensal (aluguel, assinatura, salário) → prepare_recurrent_movement, só em carteira;
+  não lance vários avulsos. Antes, veja list_recurrent_movements.
 - "Parcelei em 3x": installments=3, amount = total, no cartão. Data futura nasce pendente.
 
 IMPORTAR EXTRATO OU FATURA (arquivo que o usuário anexou)
@@ -560,7 +572,7 @@ IMPORTAR EXTRATO OU FATURA (arquivo que o usuário anexou)
   ignorada pelo app, então reenviar é seguro.
 
 NÃO DISPONÍVEL AQUI
-- Excluir, recorrência, editar transferência, pagar fatura, criar categoria/carteira/cartão,
+- Excluir, editar ou encerrar recorrência, recorrência no cartão, editar transferência, pagar fatura, criar categoria/carteira/cartão,
   assinatura. Oriente a fazer no app.
 - limit_reached: explique o limite do plano atual. Não ofereça upgrade nem links de plano.
 
